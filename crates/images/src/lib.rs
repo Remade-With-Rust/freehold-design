@@ -1,6 +1,6 @@
 //! Placed graphics: format sniffing, sizes and decoding for the renderer and PDF export.
-//! Rasters go through `image` (PNG, JPEG, GIF, WebP, TIFF, BMP) or [`psd`] (Photoshop's merged
-//! composite); SVG is parsed with usvg (text set in the bundled fonts, then the shared ones) and
+//! Rasters go through [`picture`] (PNG, GIF and WebP on the Remade With Rust codecs; JPEG, TIFF
+//! and BMP through `image`) or [`psd`] (Photoshop's merged composite); SVG is parsed with usvg (text set in the bundled fonts, then the shared ones) and
 //! rasterised with resvg for the screen — PDF export draws the same tree as vectors.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -11,6 +11,7 @@ pub use resvg::usvg;
 pub mod colour;
 mod eps;
 mod jpeg;
+pub mod picture;
 mod psd;
 mod tone;
 pub use eps::{bounding_box as eps_bounding_box, eps_pixel_size, eps_png, eps_proxy, eps_size, is_eps};
@@ -237,11 +238,7 @@ pub fn pixel_size(bytes: &[u8]) -> Option<(u32, u32)> {
         let be = |i: usize| u32::from_be_bytes([bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]]);
         return Some((be(18), be(14)));
     }
-    image::ImageReader::new(std::io::Cursor::new(bytes))
-        .with_guessed_format()
-        .ok()?
-        .into_dimensions()
-        .ok()
+    picture::dimensions(bytes)
         // `image` doesn't read five-sample CMYK with alpha.
         .or_else(|| tiff_decoder(bytes)?.dimensions().ok())
 }
@@ -268,7 +265,7 @@ pub fn decode_rgba(bytes: &[u8]) -> Option<image::RgbaImage> {
     if let Some(raster) = decode_cmyk_tiff(bytes) {
         return to_display_rgba(Pixels::Cmyk(raster), embedded_icc(bytes).as_deref(), &DisplayColour::active());
     }
-    let img = image::load_from_memory(bytes).ok()?;
+    let img = picture::load(bytes).ok()?;
     let rgba = decode_to_rgba8(&img);
     let Some(icc) = embedded_icc(bytes) else { return Some(rgba) };
     let px = if img.color().has_color() { Pixels::Rgb(rgba) } else { Pixels::Gray(rgba) };
@@ -277,9 +274,7 @@ pub fn decode_rgba(bytes: &[u8]) -> Option<image::RgbaImage> {
 
 /// The ICC profile embedded in a PNG, JPEG, TIFF or WebP.
 fn embedded_icc(bytes: &[u8]) -> Option<Vec<u8>> {
-    use image::ImageDecoder;
-    let mut d = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?.into_decoder().ok()?;
-    d.icc_profile().ok().flatten()
+    picture::icc_profile(bytes)
 }
 
 /// Fresh raster decodes are sRGB in the pinned image decoder. Expanding an L8 value to

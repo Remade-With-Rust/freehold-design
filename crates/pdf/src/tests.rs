@@ -291,8 +291,7 @@ fn a_missing_linked_image_is_reported_as_missing() {
 fn a_cut_off_image_is_skipped_not_fatal() {
     let px = image::RgbaImage::from_fn(64, 64, |x, y| image::Rgba([(x * 37 + y * 11) as u8, (x * 5) as u8, (y * 91) as u8, 255]));
     for format in [image::ImageFormat::Png, image::ImageFormat::Gif, image::ImageFormat::WebP] {
-        let mut whole = Vec::new();
-        px.write_to(&mut std::io::Cursor::new(&mut whole), format).unwrap();
+        let whole = encode_as(&image::DynamicImage::ImageRgba8(px.clone()), format);
         let cut = whole[..whole.len() * 9 / 10].to_vec();
         let mut d = doc_with_text("still here");
         place(&mut d, cut, (64, 64));
@@ -349,9 +348,24 @@ fn raster(fmt: image::ImageFormat, alpha: bool) -> Vec<u8> {
     } else {
         image::DynamicImage::ImageRgba8(img)
     };
-    let mut b = std::io::Cursor::new(Vec::new());
-    img.write_to(&mut b, fmt).unwrap();
-    b.into_inner()
+    encode_as(&img, fmt)
+}
+
+/// `img` encoded as `fmt`: PNG, GIF and WebP with the house codecs (designcraft_images::picture),
+/// as the app writes them; anything else with `image`.
+fn encode_as(img: &image::DynamicImage, fmt: image::ImageFormat) -> Vec<u8> {
+    use designcraft_images::picture;
+    let rgba = || img.to_rgba8();
+    match fmt {
+        image::ImageFormat::Png => picture::encode_png(img).unwrap(),
+        image::ImageFormat::Gif => picture::encode_gif_rgba8(img.width(), img.height(), rgba().as_raw()).unwrap(),
+        image::ImageFormat::WebP => picture::encode_webp(img.width(), img.height(), image::ExtendedColorType::Rgba8, rgba().as_raw()).unwrap(),
+        _ => {
+            let mut b = std::io::Cursor::new(Vec::new());
+            img.write_to(&mut b, fmt).unwrap();
+            b.into_inner()
+        }
+    }
 }
 
 /// Each image XObject's /Interpolate value (`None` when absent).

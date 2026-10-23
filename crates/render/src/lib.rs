@@ -75,12 +75,8 @@ impl Rendered {
         let mut px = self.to_straight();
         // `pixels` is public: a mismatched buffer is padded or cut to the stated size.
         px.resize(self.width as usize * self.height as usize * 4, 0);
-        let Some(img) = image::RgbaImage::from_raw(self.width, self.height, px) else {
-            log::error!("PNG encode: {}×{} image is too large", self.width, self.height);
-            return Vec::new();
-        };
-        if let Err(e) = img.write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Png) {
-            log::error!("PNG encode: {e}");
+        if let Err(e) = designcraft_images::picture::write_png(&mut buf, self.width, self.height, image::ExtendedColorType::Rgba8, &px) {
+            log::error!("PNG encode: {}×{}: {e}", self.width, self.height);
             return Vec::new();
         }
         buf

@@ -11,20 +11,21 @@ use designcraft_doc::build::NewDocument;
 use designcraft_doc::{Asset, AssetId, Content, Document, Fill, Graphic, Item, ItemId, Shape, SpreadRef, Stroke};
 use designcraft_geom::{Affine, Rect, shapes};
 use designcraft_render::{RenderOptions, Renderer, color_of};
-use image::{ExtendedColorType, ImageEncoder};
+use image::ExtendedColorType;
 
 const RED: &str = "C=0 M=100 Y=100 K=0";
 const CYAN: &str = "C=100 M=0 Y=0 K=0";
 
 fn encode(px: &[u8], w: u32, ct: ExtendedColorType, gif: bool) -> Vec<u8> {
-    let mut b = Vec::new();
-    let c = std::io::Cursor::new(&mut b);
+    use designcraft_images::picture;
     if gif {
-        image::codecs::gif::GifEncoder::new(c).encode(px, w, 1, ct).unwrap();
+        assert_eq!(ct, ExtendedColorType::Rgba8);
+        picture::encode_gif_rgba8(w, 1, px).unwrap()
     } else {
-        image::codecs::png::PngEncoder::new(c).write_image(px, w, 1, ct).unwrap();
+        let mut b = Vec::new();
+        picture::write_png(&mut b, w, 1, ct, px).unwrap();
+        b
     }
-    b
 }
 
 /// The pixels at the centres of the image's three columns, placed 150 × 50 pt at (100, 100) in a

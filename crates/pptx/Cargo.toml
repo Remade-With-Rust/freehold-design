@@ -16,10 +16,10 @@ designcraft-fonts = { workspace = true }
 designcraft-compose = { workspace = true }
 designcraft-images = { workspace = true }
 skrifa = { workspace = true }
-image = { workspace = true }
 thiserror = { workspace = true }
 zip = { workspace = true }
 
 [dev-dependencies]
+image = { workspace = true }
 designcraft-fonts = { workspace = true, features = ["testing"] }
 quick-xml = { workspace = true }

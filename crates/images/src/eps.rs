@@ -124,9 +124,7 @@ pub fn eps_png(bytes: &[u8]) -> Option<Vec<u8>> {
         return Some(proxy);
     }
     let rgba = crate::decode_rgba(&proxy)?;
-    let mut png = Vec::new();
-    image::DynamicImage::ImageRgba8(rgba).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
-    Some(png)
+    crate::picture::encode_png_rgba8(rgba.width(), rgba.height(), rgba.as_raw()).ok()
 }
 
 /// The proxy for a placed EPS: (image bytes, its size in points). The TIFF preview when present,
@@ -160,8 +158,7 @@ pub fn eps_proxy(bytes: &[u8]) -> Option<(Vec<u8>, (f64, f64))> {
         img.put_pixel(0, y, image::Rgba([150, 150, 150, 255]));
         img.put_pixel(pw - 1, y, image::Rgba([150, 150, 150, 255]));
     }
-    let mut out = Vec::new();
-    image::DynamicImage::ImageRgba8(img).write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).ok()?;
+    let out = crate::picture::encode_png_rgba8(img.width(), img.height(), img.as_raw()).ok()?;
     Some((out, (w, h)))
 }
 
@@ -307,9 +304,7 @@ fn render_rectangles(ps: &[u8], bb: [f64; 4]) -> Option<Vec<u8>> {
     if drawn == 0 {
         return None;
     }
-    let mut out = Vec::new();
-    image::DynamicImage::ImageRgba8(img).write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).ok()?;
-    Some(out)
+    crate::picture::encode_png_rgba8(img.width(), img.height(), img.as_raw()).ok()
 }
 
 #[cfg(test)]
@@ -353,7 +348,7 @@ mod tests {
         let eps = b"%!PS-Adobe-3.1 EPSF-3.0\n%%BoundingBox: 0 0 4 4\n%%EndComments\n/rf { rectfill } bind def\n0 0 0 1 setcmykcolor\n0 2 2 2 rf\n2 0 2 2 rf\n%%EOF\n";
         let (png, size) = eps_proxy(eps).unwrap();
         assert_eq!(size, (4.0, 4.0));
-        let img = image::load_from_memory(&png).unwrap().to_rgba8();
+        let img = crate::picture::load(&png).unwrap().to_rgba8();
         assert_eq!(img.dimensions(), (32, 32), "8 pixels per point");
         // PostScript y runs up: (0, 2)–(2, 4) is the image's top left.
         assert_eq!(img.get_pixel(4, 4).0, [0, 0, 0, 255]);
@@ -363,14 +358,14 @@ mod tests {
         // Anything else (here a path) keeps the placeholder.
         let curve = b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 4 4\n0 0 moveto 4 4 lineto stroke\n%%EOF\n";
         let (png, _) = eps_proxy(curve).unwrap();
-        let img = image::load_from_memory(&png).unwrap().to_rgba8();
+        let img = crate::picture::load(&png).unwrap().to_rgba8();
         assert_eq!(img.get_pixel(2, 4).0, [228, 228, 228, 255]);
     }
 
     /// The colour at pixel (x, y) of a drawn simple EPS (8 pixels per point).
     fn drawn(eps: &[u8], x: u32, y: u32) -> [u8; 4] {
         let (png, _) = eps_proxy(eps).unwrap();
-        image::load_from_memory(&png).unwrap().to_rgba8().get_pixel(x, y).0
+        crate::picture::load(&png).unwrap().to_rgba8().get_pixel(x, y).0
     }
 
     #[test]

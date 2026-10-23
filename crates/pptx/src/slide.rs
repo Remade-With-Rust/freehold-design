@@ -743,8 +743,5 @@ fn unpremultiply(mut px: Vec<u8>) -> Vec<u8> {
 }
 
 fn encode_png(rgba: Vec<u8>, w: u32, h: u32) -> Option<Vec<u8>> {
-    let img = image::RgbaImage::from_raw(w, h, rgba)?;
-    let mut out = std::io::Cursor::new(Vec::new());
-    img.write_to(&mut out, image::ImageFormat::Png).ok()?;
-    Some(out.into_inner())
+    designcraft_images::picture::encode_png_rgba8(w, h, &rgba).ok()
 }

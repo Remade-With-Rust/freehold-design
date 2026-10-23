@@ -1625,9 +1625,7 @@ impl RasterMode {
 
 /// The ICC profile embedded in an image file, if it has one.
 fn embedded_icc(data: &[u8]) -> Option<Vec<u8>> {
-    use image::ImageDecoder;
-    let mut dec = image::ImageReader::new(std::io::Cursor::new(data)).with_guessed_format().ok()?.into_decoder().ok()?;
-    dec.icc_profile().ok().flatten()
+    designcraft_images::picture::icc_profile(data)
 }
 
 /// Whether an ICC profile describes RGB (its colour space signature, header bytes 16 to 20).
@@ -1652,12 +1650,11 @@ fn jpeg(data: krilla::Data, icc: impl FnOnce() -> Option<Vec<u8>>, mode: RasterM
 /// Whether krilla would write this PNG, GIF or WebP as untagged RGB: not grey, and no profile of
 /// its own.
 fn untagged_rgb(data: &[u8]) -> bool {
-    use image::ImageDecoder;
-    let Some(mut dec) = image::ImageReader::new(std::io::Cursor::new(data)).with_guessed_format().ok().and_then(|r| r.into_decoder().ok()) else {
+    let Some(color) = designcraft_images::picture::color_type(data) else {
         return false;
     };
-    let grey = matches!(dec.color_type(), image::ColorType::L8 | image::ColorType::La8 | image::ColorType::L16 | image::ColorType::La16);
-    !grey && dec.icc_profile().ok().flatten().is_none()
+    let grey = matches!(color, image::ColorType::L8 | image::ColorType::La8 | image::ColorType::L16 | image::ColorType::La16);
+    !grey && designcraft_images::picture::icc_profile(data).is_none()
 }
 
 fn lossless(data: &Arc<Vec<u8>>, fmt: Option<image::ImageFormat>, mode: RasterMode) -> Option<Image> {
@@ -1770,7 +1767,7 @@ fn cmyk_tiff(data: &[u8], mode: RasterMode) -> Option<Image> {
 /// Opaque raster → JPEG (quality 90). `None` when the image has transparency or can't be decoded.
 /// With `tag_rgb`, the JPEG keeps the source's RGB profile, or gets sRGB.
 fn recompress(data: &[u8], mode: RasterMode) -> Option<Image> {
-    let img = image::load_from_memory(data).ok()?;
+    let img = designcraft_images::picture::load(data).ok()?;
     if img.color().has_alpha() && img.to_rgba8().pixels().any(|p| p[3] < 255) {
         return None;
     }

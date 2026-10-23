@@ -3,7 +3,7 @@ name = "designcraft-images"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "DesignCraft placed-graphic decoding: raster formats (PNG, JPEG, GIF, WebP, TIFF, BMP, PSD) and SVG"
+description = "DesignCraft placed-graphic decoding: raster formats (PNG, GIF and WebP with the Remade With Rust codecs; JPEG, TIFF, BMP, PSD) and SVG"
 
 [lints]
 workspace = true
@@ -12,6 +12,9 @@ workspace = true
 designcraft-color = { workspace = true }
 designcraft-fonts = { workspace = true }
 image = { workspace = true }
+rusty_png = { workspace = true }
+rusty_gif = { workspace = true }
+rusty_webp = { workspace = true }
 tiff = { workspace = true }
 resvg = { workspace = true }
 log = { workspace = true }
@@ -20,4 +23,6 @@ zune-core = { version = "0.5", default-features = false }
 zune-jpeg = "0.5"
 
 [dev-dependencies]
+# image's own PNG codec, as the reference the picture tests compare against.
+image = { workspace = true, features = ["png"] }
 designcraft-fonts = { workspace = true, features = ["testing"] }

@@ -186,9 +186,7 @@ fn threaded_story_splits_at_its_frames() {
 
 fn png(w: u32, h: u32) -> Vec<u8> {
     let img = image::RgbaImage::from_pixel(w, h, image::Rgba([200, 30, 30, 255]));
-    let mut out = std::io::Cursor::new(Vec::new());
-    img.write_to(&mut out, image::ImageFormat::Png).unwrap();
-    out.into_inner()
+    designcraft_images::picture::encode_png_rgba8(w, h, img.as_raw()).unwrap()
 }
 
 #[test]

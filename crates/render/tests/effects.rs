@@ -53,7 +53,7 @@ fn golden(name: &str, img: &Rendered) {
         eprintln!("wrote golden {path}");
         return;
     };
-    let want = image::load_from_memory(&bytes).unwrap().to_rgba8();
+    let want = designcraft_images::picture::load(&bytes).unwrap().to_rgba8();
     assert_eq!((want.width(), want.height()), (img.width, img.height), "{name}: size");
     let got = img.to_straight();
     let (mut bad, mut sum, mut worst) = (0usize, 0u64, 0u8);

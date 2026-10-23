@@ -706,9 +706,8 @@ mod tests {
             b
         };
         let jpeg = encode(&|b| image::codecs::jpeg::JpegEncoder::new(b).write_image(&px([0, 0, 255]), 4, 2, ExtendedColorType::Rgb8).unwrap());
-        let gif = encode(&|b| image::codecs::gif::GifEncoder::new(b).encode(&[0u8, 255, 0, 255].repeat(8), 4, 2, ExtendedColorType::Rgba8).unwrap());
-        let webp =
-            encode(&|b| image::codecs::webp::WebPEncoder::new_lossless(b).write_image(&px([255, 255, 0]), 4, 2, ExtendedColorType::Rgb8).unwrap());
+        let gif = designcraft_images::picture::encode_gif_rgba8(4, 2, &[0u8, 255, 0, 255].repeat(8)).unwrap();
+        let webp = designcraft_images::picture::encode_webp(4, 2, ExtendedColorType::Rgb8, &px([255, 255, 0])).unwrap();
         let tiff = encode(&|b| {
             image::codecs::tiff::TiffEncoder::new(std::io::Cursor::new(b)).write_image(&px([0, 255, 255]), 4, 2, ExtendedColorType::Rgb8).unwrap()
         });

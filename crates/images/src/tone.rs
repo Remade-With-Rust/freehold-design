@@ -26,9 +26,9 @@ pub fn tone(bytes: &[u8]) -> Option<Tone> {
     let reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
     match reader.format()? {
         F::Png => {
-            // `image` expands 1-bit greys to 8 bits: the depth is IHDR's (signature, length, type,
-            // width, height, then the bit depth).
-            let gray = matches!(reader.into_decoder().ok()?.color_type(), image::ColorType::L8 | image::ColorType::L16);
+            // The decoder expands 1-bit greys to 8 bits: the depth is IHDR's (signature, length,
+            // type, width, height, then the bit depth).
+            let gray = matches!(crate::picture::color_type(bytes)?, image::ColorType::L8 | image::ColorType::L16);
             let one_bit = *bytes.get(24)? == 1;
             gray.then_some(if one_bit { Tone::Bitmap } else { Tone::Gray })
         }
@@ -39,7 +39,7 @@ pub fn tone(bytes: &[u8]) -> Option<Tone> {
         },
         // Indexed: what the palette holds decides. Transparent pixels are left out of a bitmap.
         F::Gif => {
-            let img = image::load_from_memory_with_format(bytes, F::Gif).ok()?.into_rgba8();
+            let img = crate::picture::load(bytes).ok()?.into_rgba8();
             let mut opaque = true;
             let mut two_level = true;
             for p in img.pixels() {
@@ -62,13 +62,16 @@ mod tests {
     use image::{ExtendedColorType, ImageEncoder};
 
     fn encode(px: &[u8], w: u32, h: u32, ct: ExtendedColorType, f: image::ImageFormat) -> Vec<u8> {
+        if f == image::ImageFormat::Gif {
+            assert_eq!(ct, ExtendedColorType::Rgba8);
+            return crate::picture::encode_gif_rgba8(w, h, px).unwrap();
+        }
         let mut b = Vec::new();
         let c = std::io::Cursor::new(&mut b);
         match f {
-            image::ImageFormat::Png => image::codecs::png::PngEncoder::new(c).write_image(px, w, h, ct).unwrap(),
+            image::ImageFormat::Png => crate::picture::write_png(c, w, h, ct, px).unwrap(),
             image::ImageFormat::Tiff => image::codecs::tiff::TiffEncoder::new(c).write_image(px, w, h, ct).unwrap(),
             image::ImageFormat::Jpeg => image::codecs::jpeg::JpegEncoder::new(c).write_image(px, w, h, ct).unwrap(),
-            image::ImageFormat::Gif => image::codecs::gif::GifEncoder::new(c).encode(px, w, h, ct).unwrap(),
             f => panic!("no encoder for {f:?} here"),
         }
         b

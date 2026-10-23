@@ -19,6 +19,11 @@
 //! designcraft-cli --version               # print the version
 //! ```
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+/// The process allocator: rusty_alloc (Remade With Rust), pure Rust. A double free aborts instead
+/// of handing one block to two owners.
+#[global_allocator]
+static ALLOC: rusty_alloc_api::RustyAlloc = rusty_alloc_api::RustyAlloc;
+
 use std::process::ExitCode;
 
 /// `println!` that ends the program quietly when stdout is closed (`designcraft-cli commands |

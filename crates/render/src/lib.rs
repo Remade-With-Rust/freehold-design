@@ -93,10 +93,10 @@ impl Rendered {
                 [mix(p[0]), mix(p[1]), mix(p[2])]
             })
             .collect();
-        let mut buf = Vec::new();
-        let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut buf, quality.clamp(1, 100));
-        let _ = image::ImageEncoder::write_image(enc, &rgb, self.width, self.height, image::ExtendedColorType::Rgb8);
-        buf
+        designcraft_images::picture::encode_jpeg_rgb8(self.width, self.height, &rgb, quality).unwrap_or_else(|e| {
+            log::error!("JPEG encode: {}×{}: {e}", self.width, self.height);
+            Vec::new()
+        })
     }
     /// Straight-alpha RGBA at (x, y).
     pub fn pixel(&self, x: u32, y: u32) -> [u8; 4] {

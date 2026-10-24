@@ -9,6 +9,9 @@ docs/brand/LICENSE-brand.txt.
 
 Third-party material
 
+This software is based in part on the work of the Independent JPEG Group. (JPEG pictures are read
+and written with rusty_jpeg, (MIT OR Apache-2.0) AND IJG: https://github.com/Remade-With-Rust/rusty_jpeg.)
+
 This product bundles third-party material under its own licenses, listed below. The per-file
 list (author, source, license) is in ASSETS.md.
 

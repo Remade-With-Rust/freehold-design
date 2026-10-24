@@ -1,20 +1,12 @@
-//! CMYK and YCCK JPEGs, decoded to their ink values (the `image` crate converts them to RGB with
-//! a profile-free formula).
+//! CMYK and YCCK JPEGs, decoded to their ink values (the RGB path converts them with a
+//! profile-free formula), with `rusty_jpeg`.
 
-use zune_core::bytestream::ZCursor;
-use zune_core::colorspace::ColorSpace;
-use zune_core::options::DecoderOptions;
-use zune_jpeg::JpegDecoder;
+use rusty_jpeg::decode::{ColorTransform, Decoder, PixelFormat};
 
 use crate::CmykRaster;
 
 /// The largest decoded image, in bytes (the `image` crate's default allocation limit).
 const MAX_BYTES: usize = 512 << 20;
-
-fn decoder(bytes: &[u8], out: ColorSpace) -> JpegDecoder<ZCursor<&[u8]>> {
-    let options = DecoderOptions::default().set_strict_mode(false).set_max_width(65_535).set_max_height(65_535).jpeg_set_out_colorspace(out);
-    JpegDecoder::new_with_options(ZCursor::new(bytes), options)
-}
 
 /// A four-channel JPEG's inks (0 = no ink) and its embedded ICC profile. `None` for other JPEGs
 /// and for anything that doesn't decode.
@@ -22,38 +14,49 @@ pub(crate) fn decode_cmyk(bytes: &[u8]) -> Option<(CmykRaster, Option<Vec<u8>>)>
     if !bytes.starts_with(&[0xFF, 0xD8]) {
         return None;
     }
-    let mut d = decoder(bytes, ColorSpace::RGB);
-    d.decode_headers().ok()?;
-    let space = d.input_colorspace()?;
-    if !matches!(space, ColorSpace::CMYK | ColorSpace::YCCK) {
+    let mut d = Decoder::new(bytes);
+    d.read_info().ok()?;
+    let info = d.info()?;
+    if info.pixel_format != PixelFormat::CMYK32 {
         return None;
     }
-    let info = d.info()?;
     let (w, h) = (usize::from(info.width), usize::from(info.height));
     let pixels = w.checked_mul(h)?;
     if pixels.checked_mul(4)? > MAX_BYTES {
         return None;
     }
-    // Decoding into the input colour space copies the channels as stored.
-    let mut d = decoder(bytes, space);
-    let mut px = d.decode().ok()?;
+    // Adobe's APP14 transform 2 says the first three channels are YCbCr (YCCK); otherwise a
+    // four-channel JPEG holds CMYK (transform 1 too, as zune-jpeg read it).
+    let adobe = adobe_transform(bytes);
+    // rusty_jpeg gives CMYK as 255 − the stored values (Adobe's inverted storage: the inks), and
+    // YCCK as the RGB of its YCbCr channels plus 255 − K, which are the inks too. (Asking for the
+    // channels as stored, `ColorTransform::None`, lays each row out as planes, C..C M..M Y..Y K..K,
+    // instead of interleaving them in 0.4.6.)
+    let run = |data: &[u8]| {
+        let mut d = Decoder::new(data);
+        if adobe == Some(1) {
+            d.set_color_transform(ColorTransform::CMYK);
+        }
+        d.set_max_decoding_buffer_size(MAX_BYTES);
+        d.decode().map(|px| (px, d.icc_profile()))
+    };
+    let (mut px, icc) = match run(bytes) {
+        Ok(r) => r,
+        // Cut short (often only the end-of-image marker is missing): what was decoded.
+        Err(rusty_jpeg::decode::Error::UnexpectedEof) => {
+            let mut padded = Vec::with_capacity(bytes.len() + 2);
+            padded.extend_from_slice(bytes);
+            padded.extend_from_slice(&[0xFF, 0xD9]);
+            run(&padded).ok()?
+        }
+        Err(_) => return None,
+    };
     if px.len() != pixels.checked_mul(4)? {
         return None;
     }
-    let icc = d.icc_profile();
-    if space == ColorSpace::YCCK {
-        // YCbCr encodes 255 − the first three stored values (JFIF conversion); K is as stored.
-        for p in px.as_chunks_mut::<4>().0 {
-            let (y, cb, cr) = (f32::from(p[0]), f32::from(p[1]) - 128.0, f32::from(p[2]) - 128.0);
-            let byte = |v: f32| 255 - v.round().clamp(0.0, 255.0) as u8;
-            p[0] = byte(y + 1.402 * cr);
-            p[1] = byte(y - 0.344_136 * cb - 0.714_136 * cr);
-            p[2] = byte(y + 1.772 * cb);
-        }
-    }
-    // Adobe's APP14 marker (always there for YCCK) means the values are stored inverted:
-    // 255 = no ink.
-    if space == ColorSpace::YCCK || adobe_marker(bytes) {
+    if adobe.is_none() {
+        // Without Adobe's APP14 marker the values are stored as ink amounts: undo the decoder's
+        // inversion.
         for v in &mut px {
             *v = 255 - *v;
         }
@@ -62,19 +65,20 @@ pub(crate) fn decode_cmyk(bytes: &[u8]) -> Option<(CmykRaster, Option<Vec<u8>>)>
     Some((raster, icc))
 }
 
-/// Whether an APP14 "Adobe" segment comes before the image data.
-fn adobe_marker(bytes: &[u8]) -> bool {
+/// The colour transform of an APP14 "Adobe" segment before the image data, if there is one.
+fn adobe_transform(bytes: &[u8]) -> Option<u8> {
     let mut i = 2;
     while let Some(&[0xFF, marker, hi, lo]) = bytes.get(i..i + 4).and_then(|s| <&[u8; 4]>::try_from(s).ok()) {
         // Start of scan or end of image: no more header segments.
         if marker == 0xDA || marker == 0xD9 {
-            return false;
+            return None;
         }
         let len = usize::from(u16::from_be_bytes([hi, lo]));
+        // Segment: length (2), "Adobe" (5), version (2), flags0 (2), flags1 (2), transform (1).
         if marker == 0xEE && bytes.get(i + 4..i + 9) == Some(b"Adobe".as_slice()) {
-            return true;
+            return Some(bytes.get(i + 15).copied().unwrap_or(0));
         }
         i += 2 + len;
     }
-    false
+    None
 }

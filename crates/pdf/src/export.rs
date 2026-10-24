@@ -1772,9 +1772,7 @@ fn recompress(data: &[u8], mode: RasterMode) -> Option<Image> {
         return None;
     }
     let rgb = img.to_rgb8();
-    let mut buf = Vec::new();
-    let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut buf, 90);
-    image::ImageEncoder::write_image(enc, rgb.as_raw(), rgb.width(), rgb.height(), image::ExtendedColorType::Rgb8).ok()?;
+    let buf = designcraft_images::picture::encode_jpeg_rgb8(rgb.width(), rgb.height(), rgb.as_raw(), 90).ok()?;
     jpeg(buf.into(), || embedded_icc(data).filter(|p| is_rgb_icc(p)), mode)
 }
 

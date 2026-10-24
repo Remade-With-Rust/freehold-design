@@ -32,7 +32,8 @@ pub fn tone(bytes: &[u8]) -> Option<Tone> {
             let one_bit = *bytes.get(24)? == 1;
             gray.then_some(if one_bit { Tone::Bitmap } else { Tone::Gray })
         }
-        F::Tiff | F::Jpeg | F::Bmp => match reader.into_decoder().ok()?.original_color_type() {
+        F::Jpeg => matches!(crate::picture::color_type(bytes)?, image::ColorType::L8 | image::ColorType::L16).then_some(Tone::Gray),
+        F::Tiff | F::Bmp => match reader.into_decoder().ok()?.original_color_type() {
             E::L1 => Some(Tone::Bitmap),
             E::L2 | E::L4 | E::L8 | E::L16 => Some(Tone::Gray),
             _ => None,

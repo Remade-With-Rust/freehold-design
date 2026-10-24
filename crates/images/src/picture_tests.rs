@@ -164,3 +164,68 @@ fn gif_and_webp_round_trip() {
     assert_eq!(color_type(&webp), Some(ColorType::Rgb8));
     assert_eq!(load(&webp).unwrap(), DynamicImage::ImageRgb8(opaque));
 }
+
+#[test]
+fn jpeg_round_trips_and_a_missing_end_marker_still_opens() {
+    use image::ImageEncoder;
+    let rgb = image::RgbImage::from_fn(40, 24, |x, y| Rgb([(x * 6) as u8, (y * 10) as u8, 128]));
+    let jpeg = encode_jpeg_rgb8(40, 24, rgb.as_raw(), 92).unwrap();
+    assert_eq!(dimensions(&jpeg), Some((40, 24)));
+    assert_eq!(color_type(&jpeg), Some(ColorType::Rgb8));
+    // JFIF density as image wrote it: units 0 (aspect ratio), 1:1.
+    let app0 = jpeg.windows(5).position(|w| w == b"JFIF\0").unwrap();
+    assert_eq!(&jpeg[app0 + 7..app0 + 12], &[0, 0, 1, 0, 1]);
+    let back = load(&jpeg).unwrap();
+    assert_eq!((back.color(), back.width(), back.height()), (ColorType::Rgb8, 40, 24));
+    let worst = back.as_bytes().iter().zip(rgb.as_raw()).map(|(&a, &b)| a.abs_diff(b)).max().unwrap();
+    assert!(worst <= 12, "{worst}");
+    // Without its end-of-image marker it decodes the same.
+    let cut = &jpeg[..jpeg.len() - 2];
+    assert_eq!(load(cut).unwrap(), back);
+    // Grey stays grey.
+    let grey = image::GrayImage::from_fn(16, 8, |x, _| Luma([(x * 16) as u8]));
+    let mut g = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new(&mut g).write_image(grey.as_raw(), 16, 8, ExtendedColorType::L8).unwrap();
+    assert_eq!(color_type(&g), Some(ColorType::L8));
+    assert_eq!(load(&g).unwrap().color(), ColorType::L8);
+}
+
+#[test]
+fn jpeg_limits_and_bad_input_are_errors() {
+    let jpeg = encode_jpeg_rgb8(40, 24, &[90; 40 * 24 * 3], 80).unwrap();
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(39);
+    assert!(decode(&jpeg, &limits).is_err());
+    assert!(encode_jpeg_rgb8(70_000, 1, &[0; 210_000], 80).is_err());
+    assert!(encode_jpeg_rgb8(4, 4, &[0; 47], 80).is_err());
+    assert!(load(b"\xFF\xD8\xFF\xD9").is_err());
+}
+
+/// rusty_jpeg refuses entropy-coded data with a bad Huffman code, which zune-jpeg (`image`)
+/// conceals: such a file still opens, through `image`, as it did before. A size limit is not
+/// bypassed by that fallback.
+#[test]
+fn a_jpeg_with_damaged_data_still_opens() {
+    let rgb = image::RgbImage::from_fn(64, 48, |x, y| Rgb([((x * 37) ^ (y * 11)) as u8, (y * 29) as u8, (x * y) as u8]));
+    let jpeg = encode_jpeg_rgb8(64, 48, rgb.as_raw(), 85).unwrap();
+    let sos = jpeg.windows(2).position(|w| w == [0xFF, 0xDA]).unwrap();
+    let damaged = (sos + 20..jpeg.len() - 2)
+        .map(|i| {
+            let mut d = jpeg.clone();
+            d[i] ^= 0x10;
+            d
+        })
+        .find(|d| {
+            let refused = rusty_jpeg::decode::Decoder::new(&d[..])
+                .decode()
+                .is_err_and(|e| matches!(&e, rusty_jpeg::decode::Error::Format(m) if m == "failed to decode huffman code"));
+            refused && image::load_from_memory_with_format(d, ImageFormat::Jpeg).is_ok()
+        })
+        .unwrap();
+    assert!(damaged_data(&rusty_jpeg::decode::Decoder::new(&damaged[..]).decode().unwrap_err()));
+    let img = load(&damaged).unwrap();
+    assert_eq!((img.width(), img.height()), (64, 48));
+    let mut limits = Limits::default();
+    limits.max_image_height = Some(47);
+    assert!(decode(&damaged, &limits).is_err());
+}

@@ -324,6 +324,21 @@ pub fn encode_jpeg_rgb8(width: u32, height: u32, rgb: &[u8], quality: u8) -> Res
     Ok(out)
 }
 
+/// 8-bit grey as a baseline single-component JPEG at `quality` (1-100), with a 1:1 JFIF density,
+/// as `image` 0.25's encoder wrote an `L8` picture.
+pub fn encode_jpeg_luma8(width: u32, height: u32, grey: &[u8], quality: u8) -> Result<Vec<u8>, String> {
+    let (Ok(w), Ok(h)) = (u16::try_from(width), u16::try_from(height)) else {
+        return Err(format!("a {width}×{height} picture is too large for JPEG"));
+    };
+    if grey.len() as u64 != u64::from(width) * u64::from(height) {
+        return Err(bad_size());
+    }
+    let mut out = Vec::new();
+    let enc = rusty_jpeg::encode::Encoder::new(&mut out, quality.clamp(1, 100));
+    enc.encode(grey, w, h, rusty_jpeg::encode::ColorType::Luma).map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
 /// Writes `pixels` (laid out as `image` lays out `color`: 16-bit samples native-endian) as a PNG
 /// with the settings `image` 0.25 used by default (fast deflate, adaptive filter). 8- and 16-bit
 /// grey, grey+alpha, RGB and RGBA, as `image`'s PNG encoder accepted.

@@ -18,6 +18,7 @@ designcraft-images = { workspace = true }
 skrifa = { workspace = true }
 thiserror = { workspace = true }
 zip = { workspace = true }
+chrono = { workspace = true }
 
 [dev-dependencies]
 image = { workspace = true }

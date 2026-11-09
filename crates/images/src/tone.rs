@@ -40,6 +40,9 @@ pub fn tone(bytes: &[u8]) -> Option<Tone> {
         },
         // Indexed: what the palette holds decides. Transparent pixels are left out of a bitmap.
         F::Gif => {
+            if crate::too_large_to_decode(bytes) {
+                return None;
+            }
             let img = crate::picture::load(bytes).ok()?.into_rgba8();
             let mut opaque = true;
             let mut two_level = true;

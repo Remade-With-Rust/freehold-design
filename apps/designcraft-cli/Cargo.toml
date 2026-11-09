@@ -23,4 +23,7 @@ designcraft-compose = { workspace = true }
 designcraft-format = { workspace = true }
 designcraft-pdf = { workspace = true }
 designcraft-mcp = { workspace = true }
+image = { workspace = true }
+# PNG previews are read and written with the house codecs (designcraft_images::picture).
+designcraft-images = { workspace = true }
 serde_json = { workspace = true }

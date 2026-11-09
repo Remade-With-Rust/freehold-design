@@ -18,6 +18,9 @@ rusty_gif = { workspace = true }
 rusty_webp = { workspace = true }
 tiff = { workspace = true }
 resvg = { workspace = true }
+skrifa = { workspace = true }
+quick-xml = { workspace = true }
+flate2 = "1"
 log = { workspace = true }
 craft-cms = { workspace = true }
 

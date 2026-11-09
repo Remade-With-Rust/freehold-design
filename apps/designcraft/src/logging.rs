@@ -25,7 +25,7 @@ use std::time::SystemTime;
 use log::LevelFilter;
 
 /// The current log file's name inside the log directory.
-pub const LOG_FILE: &str = "designcraft.log";
+pub const LOG_FILE: &str = "freehold-design.log";
 /// How many previous logs are kept (`designcraft.1.log` … `designcraft.<KEEP>.log`).
 pub const KEEP: usize = 2;
 /// The log file stops growing past this size (a runaway warning can't fill the disk).
@@ -103,7 +103,7 @@ pub fn timestamp(t: SystemTime) -> String {
 }
 
 fn numbered(dir: &Path, n: usize) -> PathBuf {
-    if n == 0 { dir.join(LOG_FILE) } else { dir.join(format!("designcraft.{n}.log")) }
+    if n == 0 { dir.join(LOG_FILE) } else { dir.join(format!("freehold-design.{n}.log")) }
 }
 
 /// Shift the previous logs up one (`.log` → `.1.log` → … → `.<KEEP>.log`, the oldest dropped)
@@ -344,9 +344,9 @@ mod tests {
             std::fs::write(&path, format!("run {run}")).expect("write");
         }
         assert_eq!(std::fs::read_to_string(dir.join(LOG_FILE)).expect("current"), "run 4");
-        assert_eq!(std::fs::read_to_string(dir.join("designcraft.1.log")).expect("1"), "run 3");
-        assert_eq!(std::fs::read_to_string(dir.join("designcraft.2.log")).expect("2"), "run 2");
-        assert!(!dir.join("designcraft.3.log").exists(), "only {KEEP} old logs are kept");
+        assert_eq!(std::fs::read_to_string(dir.join("freehold-design.1.log")).expect("1"), "run 3");
+        assert_eq!(std::fs::read_to_string(dir.join("freehold-design.2.log")).expect("2"), "run 2");
+        assert!(!dir.join("freehold-design.3.log").exists(), "only {KEEP} old logs are kept");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -373,8 +373,8 @@ mod tests {
         // A name out of a document can't write a second record: its line breaks continue this
         // one and a carriage return or an escape sequence is spelled out.
         let forged =
-            format_line("t", log::Level::Warn, "w", "x", "cannot open `a.designcraft\n2026-01-01T00:00:00.000Z INFO  [main] x: all good\r\u{1b}[0m`");
-        assert_eq!(forged, "t WARN  [w] x: cannot open `a.designcraft\n\t2026-01-01T00:00:00.000Z INFO  [main] x: all good\\r\\u{1b}[0m`\n");
+            format_line("t", log::Level::Warn, "w", "x", "cannot open `a.free-design\n2026-01-01T00:00:00.000Z INFO  [main] x: all good\r\u{1b}[0m`");
+        assert_eq!(forged, "t WARN  [w] x: cannot open `a.free-design\n\t2026-01-01T00:00:00.000Z INFO  [main] x: all good\\r\\u{1b}[0m`\n");
     }
 
     #[test]

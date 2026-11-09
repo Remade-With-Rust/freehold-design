@@ -34,7 +34,7 @@ pub fn show(app: &mut DesignApp, ui: &mut egui::Ui) {
     ui.separator();
     ui.horizontal(|ui| {
         if ui.button(crate::rtl::widget(ui, crate::i18n::tr(&app.ui.language, "New Library…"))).clicked() {
-            let asked = app.ask_save("Library.dclib", Bound::App, |app, path| app.run("library.new", json!({"path": path})));
+            let asked = app.ask_save("Library.free-design-library", Bound::App, |app, path| app.run("library.new", json!({"path": path})));
             report(app, "Library", asked);
         }
         if ui.button(crate::rtl::widget(ui, crate::i18n::tr(&app.ui.language, "Open…"))).clicked() {
@@ -119,7 +119,7 @@ fn book_open_buttons(app: &mut DesignApp, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         if ui.button(crate::rtl::widget(ui, crate::i18n::tr(&app.ui.language, "New Book…"))).clicked() {
             let asked = app
-                .ask_save("Book.dcbook", Bound::App, |app, path| app.run("book.new", json!({"path": path})).or_else(|e| report_err(app, "Book", e)));
+                .ask_save("Book.free-design-book", Bound::App, |app, path| app.run("book.new", json!({"path": path})).or_else(|e| report_err(app, "Book", e)));
             report(app, "Book", asked);
         }
         if ui.button(crate::rtl::widget(ui, crate::i18n::tr(&app.ui.language, "Open…"))).clicked() {
@@ -261,4 +261,26 @@ pub fn scripts(app: &mut DesignApp, ui: &mut egui::Ui) {
         }
     }
     ui.data_mut(|d| d.insert_temp(sel_id, sel));
+}
+
+#[cfg(test)]
+mod freehold_nothing_runs_tests {
+    use super::*;
+
+    /// Scripts › Load… adds a script to the list and runs nothing; Run does (Freehold, FH-21).
+    #[test]
+    fn loading_a_script_runs_nothing_and_run_does() {
+        let text = "frame.create {\"rect\": [72, 72, 172, 172]}\nframe.create {\"rect\": [200, 72, 300, 172]}\n";
+        let mut app = DesignApp::new(designcraft_engine::Session::new(), crate::Services::default());
+        app.session.execute("file.new", &json!({})).unwrap();
+        app.services.read = Some(Box::new(move |_| Ok(text.as_bytes().to_vec())));
+        let frames = |app: &DesignApp| app.session.doc().unwrap().doc.spreads.iter().map(|s| s.items.len()).sum::<usize>();
+        let listed = app.ui.scripts.len();
+        load_script(&mut app, "two-frames.free-design-script", egui::Id::unique("freehold-scripts"));
+        assert_eq!(app.ui.scripts.len(), listed + 1, "the script is listed");
+        assert_eq!(frames(&app), 0, "loading a script ran it");
+        let loaded = app.ui.scripts.last().unwrap().1.clone();
+        app.run("script.run", json!({"text": loaded})).unwrap();
+        assert_eq!(frames(&app), 2, "Run runs it");
+    }
 }

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 /// A file with this name next to the executable makes the install portable: settings, logs and
 /// recovery data are kept in [`PORTABLE_DATA_DIR`] beside it. The Windows portable zip ships one.
 const PORTABLE_MARKER: &str = "portable.txt";
-const PORTABLE_DATA_DIR: &str = "DesignCraftData";
+const PORTABLE_DATA_DIR: &str = "Freehold Design Data";
 
 pub fn config_dir() -> Option<PathBuf> {
     config_dir_with(std::env::consts::OS, |key| std::env::var_os(key), executable_dir().as_deref())
@@ -18,10 +18,10 @@ fn config_dir_with(os: &str, env: impl Fn(&str) -> Option<OsString>, exe_dir: Op
         return (!root.is_empty()).then(|| PathBuf::from(root));
     }
     match os {
-        "macos" => env("HOME").map(|p| PathBuf::from(p).join("Library/Application Support/DesignCraft")),
-        "windows" => env("APPDATA").map(|p| PathBuf::from(p).join("DesignCraft")),
+        "macos" => env("HOME").map(|p| PathBuf::from(p).join("Library/Application Support/Freehold Design")),
+        "windows" => env("APPDATA").map(|p| PathBuf::from(p).join("Freehold Design")),
         _ => {
-            env("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| env("HOME").map(|p| PathBuf::from(p).join(".config"))).map(|p| p.join("designcraft"))
+            env("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| env("HOME").map(|p| PathBuf::from(p).join(".config"))).map(|p| p.join("freehold-design"))
         }
     }
 }
@@ -152,11 +152,11 @@ mod tests {
     fn portable_marker_keeps_settings_and_recovery_next_to_the_executable() {
         let exe = install("portable", |marker| std::fs::write(marker, "").unwrap());
         for os in ["macos", "windows", "linux"] {
-            assert_eq!(config_dir_with(os, environment, Some(&exe)), Some(exe.join("DesignCraftData")));
+            assert_eq!(config_dir_with(os, environment, Some(&exe)), Some(exe.join("Freehold Design Data")));
         }
         assert_eq!(
             recovery_dir_with(root_with(environment, Some(&exe)), || Some("/user/recovery".into())),
-            Some(exe.join("DesignCraftData/Recovery"))
+            Some(exe.join("Freehold Design Data/Recovery"))
         );
         let _ = std::fs::remove_dir_all(&exe);
     }
@@ -164,13 +164,13 @@ mod tests {
     #[test]
     fn inside_a_macos_bundle_the_marker_sits_next_to_the_app() {
         let folder = install("bundle", |marker| std::fs::write(marker, "").unwrap());
-        let exe = folder.join("DesignCraft.app/Contents/MacOS");
+        let exe = folder.join("Freehold Design.app/Contents/MacOS");
         std::fs::create_dir_all(&exe).unwrap();
-        assert_eq!(config_dir_with("macos", environment, Some(&exe)), Some(folder.join("DesignCraftData")));
+        assert_eq!(config_dir_with("macos", environment, Some(&exe)), Some(folder.join("Freehold Design Data")));
         // a marker dropped inside the bundle is not looked at
         std::fs::remove_file(folder.join(PORTABLE_MARKER)).unwrap();
         std::fs::write(exe.join(PORTABLE_MARKER), "").unwrap();
-        assert_eq!(config_dir_with("macos", environment, Some(&exe)), Some("/user/Library/Application Support/DesignCraft".into()));
+        assert_eq!(config_dir_with("macos", environment, Some(&exe)), Some("/user/Library/Application Support/Freehold Design".into()));
         let _ = std::fs::remove_dir_all(&folder);
     }
 
@@ -179,7 +179,7 @@ mod tests {
         let plain = install("plain", |_| {});
         let folder = install("marker-folder", |marker| std::fs::create_dir(marker).unwrap());
         for exe in [&plain, &folder] {
-            assert_eq!(config_dir_with("windows", environment, Some(exe)), Some("/roaming/DesignCraft".into()));
+            assert_eq!(config_dir_with("windows", environment, Some(exe)), Some("/roaming/Freehold Design".into()));
             assert_eq!(recovery_dir_with(root_with(environment, Some(exe)), || Some("/existing/recovery".into())), Some("/existing/recovery".into()));
         }
         let _ = std::fs::remove_dir_all(&plain);
@@ -202,15 +202,15 @@ mod tests {
             let _ = std::fs::remove_dir_all(&exe);
             return;
         }
-        assert_eq!(config_dir_with("windows", environment, Some(&exe)), Some("/roaming/DesignCraft".into()));
+        assert_eq!(config_dir_with("windows", environment, Some(&exe)), Some("/roaming/Freehold Design".into()));
         assert_eq!(recovery_dir_with(root_with(environment, Some(&exe)), || Some("/user/recovery".into())), Some("/user/recovery".into()));
-        assert_eq!(unwritable_portable_dir_with(environment, Some(&exe)), Some(exe.join("DesignCraftData")));
+        assert_eq!(unwritable_portable_dir_with(environment, Some(&exe)), Some(exe.join("Freehold Design Data")));
         set_mode(&exe, 0o755);
         // DesignCraftData is there, but nothing can be written in it
         let data = exe.join(PORTABLE_DATA_DIR);
         std::fs::create_dir(&data).unwrap();
         set_mode(&data, 0o555);
-        assert_eq!(config_dir_with("windows", environment, Some(&exe)), Some("/roaming/DesignCraft".into()));
+        assert_eq!(config_dir_with("windows", environment, Some(&exe)), Some("/roaming/Freehold Design".into()));
         assert_eq!(unwritable_portable_dir_with(environment, Some(&exe)), Some(data.clone()));
         // the override still wins, so there is nothing to warn about
         assert_eq!(
@@ -237,12 +237,12 @@ mod tests {
 
     #[test]
     fn unset_override_preserves_existing_platform_paths() {
-        assert_eq!(config_dir_with("macos", environment, None), Some("/user/Library/Application Support/DesignCraft".into()));
-        assert_eq!(config_dir_with("windows", environment, None), Some("/roaming/DesignCraft".into()));
-        assert_eq!(config_dir_with("linux", environment, None), Some("/xdg-config/designcraft".into()));
+        assert_eq!(config_dir_with("macos", environment, None), Some("/user/Library/Application Support/Freehold Design".into()));
+        assert_eq!(config_dir_with("windows", environment, None), Some("/roaming/Freehold Design".into()));
+        assert_eq!(config_dir_with("linux", environment, None), Some("/xdg-config/freehold-design".into()));
         assert_eq!(
             config_dir_with("linux", |key| if key == "HOME" { environment(key) } else { None }, None),
-            Some("/user/.config/designcraft".into())
+            Some("/user/.config/freehold-design".into())
         );
         assert_eq!(recovery_dir_with(None, || Some("/existing/recovery".into())), Some("/existing/recovery".into()));
     }

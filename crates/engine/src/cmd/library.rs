@@ -64,7 +64,7 @@ pub fn specs() -> Vec<CommandSpec> {
                 _ => return Err(bad("library.open", "`path` or `json` required")),
             };
             let mut lib: Library = serde_json::from_str(&text).map_err(|e| bad("library.open", format!("not a library: {e}")))?;
-            lib.path = path;
+            lib.path = path.as_deref().map(crate::cmd::save_path_for);
             let n = lib.items.len();
             s.library = Some(lib);
             Ok(json!({"items": n}))

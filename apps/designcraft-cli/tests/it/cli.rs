@@ -4,14 +4,14 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn cli() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_designcraft-cli"))
+    Command::new(env!("CARGO_BIN_EXE_freehold-design-cli"))
 }
 
 #[test]
 fn script_from_stdin_with_references_saves_and_exports() {
     let dir = std::env::temp_dir().join(format!("dc-cli-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let (doc, png) = (dir.join("a.designcraft"), dir.join("a.png"));
+    let (doc, png) = (dir.join("a.free-design"), dir.join("a.png"));
     let mut child = cli()
         .args(["script", "-", "--save", doc.to_str().unwrap(), "--export", png.to_str().unwrap()])
         .stdin(Stdio::piped())
@@ -48,7 +48,7 @@ fn export_writes_the_file_type_its_extension_names() {
         ("A.JPEG", b"\xFF\xD8"),
         ("a.pdf", b"%PDF"),
         ("A.PDF", b"%PDF"),
-        ("a.designcraft", b"PK"),
+        ("a.free-design", b"PK"),
         ("a.idml", b"PK"),
         ("a.epub", b"PK"),
         ("a.html", b"<!DOCTYPE html>"),
@@ -83,7 +83,7 @@ fn export_writes_the_file_type_its_extension_names() {
 fn export_to_an_unknown_file_type_is_an_error() {
     let dir = std::env::temp_dir().join(format!("dc-cli-unknown-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let (png, doc, unknown) = (dir.join("a.png"), dir.join("a.designcraft"), dir.join("a.xyz"));
+    let (png, doc, unknown) = (dir.join("a.png"), dir.join("a.free-design"), dir.join("a.xyz"));
     let (png, doc, unknown) = (png.to_str().unwrap(), doc.to_str().unwrap(), unknown.to_str().unwrap());
     for args in [["run", "--sample", "--export", png, "--export", unknown], ["script", "-", "--save", doc, "--export", unknown]] {
         let out = cli().args(args).output().unwrap();
@@ -143,9 +143,9 @@ fn script_export_of_the_document_in_the_running_app_saves_a_copy() {
         }
         asked
     });
-    let out = cli().args(["script", "-", "--connect", &port, "--export", "copy.designcraft"]).output().unwrap();
+    let out = cli().args(["script", "-", "--connect", &port, "--export", "copy.free-design"]).output().unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    assert_eq!(app.join().unwrap(), [(serde_json::json!("file.saveACopy"), serde_json::json!("copy.designcraft"))]);
+    assert_eq!(app.join().unwrap(), [(serde_json::json!("file.saveACopy"), serde_json::json!("copy.free-design"))]);
 }
 
 #[test]
@@ -205,15 +205,15 @@ fn help_goes_to_stdout_and_unknown_args_to_stderr() {
         let out = cli().arg(flag).output().unwrap();
         let stdout = String::from_utf8_lossy(&out.stdout);
         assert!(out.status.success(), "{flag}: {:?}", out.status);
-        assert!(stdout.starts_with("usage: designcraft-cli"), "{flag}: {stdout:?}");
-        assert!(stdout.contains("designcraft-cli --version"), "{flag}: {stdout:?}");
+        assert!(stdout.starts_with("usage: freehold-design-cli"), "{flag}: {stdout:?}");
+        assert!(stdout.contains("freehold-design-cli --version"), "{flag}: {stdout:?}");
         assert!(out.stderr.is_empty(), "{flag} wrote to stderr: {}", String::from_utf8_lossy(&out.stderr));
     }
     // An unknown option is still an error: usage on stderr, nothing on stdout, non-zero exit.
     let out = cli().arg("--no-such-option").output().unwrap();
     assert!(!out.status.success(), "{:?}", out.status);
     assert!(out.stdout.is_empty(), "unexpected stdout: {}", String::from_utf8_lossy(&out.stdout));
-    assert!(String::from_utf8_lossy(&out.stderr).starts_with("usage: designcraft-cli"));
+    assert!(String::from_utf8_lossy(&out.stderr).starts_with("usage: freehold-design-cli"));
 }
 
 /// `script --help` was "unknown script option `--help`"; the line syntax was only in
@@ -224,7 +224,7 @@ fn script_help_documents_the_syntax() {
         let out = cli().args(["script", flag]).output().unwrap();
         let stdout = String::from_utf8_lossy(&out.stdout);
         assert!(out.status.success(), "{flag}: {:?} {}", out.status, String::from_utf8_lossy(&out.stderr));
-        assert!(stdout.starts_with("usage: designcraft-cli script"), "{flag}: {stdout:?}");
+        assert!(stdout.starts_with("usage: freehold-design-cli script"), "{flag}: {stdout:?}");
         for needle in ["0-based", "$1.story", "$3.ids.0", "\\u2028", "ignore"] {
             assert!(stdout.contains(needle), "{flag}: no {needle:?} in {stdout:?}");
         }
@@ -327,7 +327,7 @@ fn raster_export_preserves_an_existing_reader_and_private_symlink_target() {
         }
     }
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("designcraft-cli-atomic-{}-{stamp}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("freehold-design-cli-atomic-{}-{stamp}", std::process::id()));
     std::fs::create_dir(&dir).unwrap();
     let fixture = Fixture(dir);
     let target = fixture.0.join(format!("{}.png", "a".repeat(243)));
@@ -406,18 +406,18 @@ fn mcp_automation_roots_confine_the_server() {
     let (work, elsewhere) = (base.join("work"), base.join("elsewhere"));
     std::fs::create_dir_all(&work).unwrap();
     std::fs::create_dir_all(&elsewhere).unwrap();
-    make_document(&work.join("in.designcraft"));
-    make_document(&elsewhere.join("secret.designcraft"));
+    make_document(&work.join("in.free-design"));
+    make_document(&elsewhere.join("secret.free-design"));
     let work_s = work.to_str().unwrap();
-    let secret = elsewhere.join("secret.designcraft").to_str().unwrap().to_string();
+    let secret = elsewhere.join("secret.free-design").to_str().unwrap().to_string();
 
     // Both spellings of the flags; inside works, outside is refused with a readable message.
     let read_flag = format!("--automation-read-root={work_s}");
     let calls = [
-        ("open_document", serde_json::json!({"path": work.join("in.designcraft").to_str().unwrap()})),
+        ("open_document", serde_json::json!({"path": work.join("in.free-design").to_str().unwrap()})),
         ("open_document", serde_json::json!({"path": secret})),
-        ("save_document", serde_json::json!({"path": work.join("saved.designcraft").to_str().unwrap()})),
-        ("save_document", serde_json::json!({"path": elsewhere.join("saved.designcraft").to_str().unwrap()})),
+        ("save_document", serde_json::json!({"path": work.join("saved.free-design").to_str().unwrap()})),
+        ("save_document", serde_json::json!({"path": elsewhere.join("saved.free-design").to_str().unwrap()})),
         ("export_png", serde_json::json!({"path": elsewhere.join("page.png").to_str().unwrap()})),
         ("render_page", serde_json::json!({"path": elsewhere.join("render.png").to_str().unwrap()})),
     ];
@@ -428,12 +428,12 @@ fn mcp_automation_roots_confine_the_server() {
     assert_eq!(replies[1]["result"]["isError"], true);
     assert!(text(&replies[1]).contains("outside the read root"), "{}", text(&replies[1]));
     assert_eq!(replies[2]["result"]["isError"], false, "{}", replies[2]);
-    assert!(work.join("saved.designcraft").exists());
+    assert!(work.join("saved.free-design").exists());
     for reply in &replies[3..] {
         assert_eq!(reply["result"]["isError"], true, "{reply}");
         assert!(text(reply).contains("outside the write root"), "{}", text(reply));
     }
-    for name in ["saved.designcraft", "page.png", "render.png"] {
+    for name in ["saved.free-design", "page.png", "render.png"] {
         assert!(!elsewhere.join(name).exists(), "{name} was written outside the write root");
     }
 
@@ -467,7 +467,7 @@ fn mcp_automation_roots_take_several_folders() {
     // `\\?\` prefix that `canonicalize` adds on Windows: the server shows the roots without it, and
     // Windows does not resolve `..` in a path that has it.
     let base = without_verbatim_prefix(std::fs::canonicalize(base).unwrap());
-    for f in ["in/a.designcraft", "shared/b.designcraft", "outside/secret.designcraft", "parent.designcraft", "in2/c.designcraft"] {
+    for f in ["in/a.free-design", "shared/b.free-design", "outside/secret.free-design", "parent.free-design", "in2/c.free-design"] {
         make_document(&base.join(f));
     }
     // Windows' canonical `\\?\` form is not a prefix under which `..` is a path component:
@@ -489,22 +489,22 @@ fn mcp_automation_roots_take_several_folders() {
     let sep = std::path::MAIN_SEPARATOR;
     let up = |root: &str, rest: &str| format!("{}{sep}..{sep}{rest}", plain(&base.join(root)));
     let calls = [
-        ("open_document", serde_json::json!({"path": p("in/a.designcraft")})),
-        ("open_document", serde_json::json!({"path": p("shared/b.designcraft")})),
+        ("open_document", serde_json::json!({"path": p("in/a.free-design")})),
+        ("open_document", serde_json::json!({"path": p("shared/b.free-design")})),
         // The roots' common parent is not a root.
-        ("open_document", serde_json::json!({"path": p("parent.designcraft")})),
-        ("open_document", serde_json::json!({"path": up("shared", &format!("outside{sep}secret.designcraft"))})),
+        ("open_document", serde_json::json!({"path": p("parent.free-design")})),
+        ("open_document", serde_json::json!({"path": up("shared", &format!("outside{sep}secret.free-design"))})),
         // `in2` only starts like `in`.
-        ("open_document", serde_json::json!({"path": p("in2/c.designcraft")})),
+        ("open_document", serde_json::json!({"path": p("in2/c.free-design")})),
         // `..` from one read root into another stays inside.
-        ("open_document", serde_json::json!({"path": up("shared", &format!("in{sep}a.designcraft"))})),
-        ("save_document", serde_json::json!({"path": p("out/x.designcraft")})),
-        ("save_document", serde_json::json!({"path": p("scratch/y.designcraft")})),
-        ("save_document", serde_json::json!({"path": p("z.designcraft")})),
-        ("save_document", serde_json::json!({"path": p("scratch2/z.designcraft")})),
+        ("open_document", serde_json::json!({"path": up("shared", &format!("in{sep}a.free-design"))})),
+        ("save_document", serde_json::json!({"path": p("out/x.free-design")})),
+        ("save_document", serde_json::json!({"path": p("scratch/y.free-design")})),
+        ("save_document", serde_json::json!({"path": p("z.free-design")})),
+        ("save_document", serde_json::json!({"path": p("scratch2/z.free-design")})),
         // Read and write stay separate: a read root is not a write root, nor the other way round.
-        ("save_document", serde_json::json!({"path": p("shared/w.designcraft")})),
-        ("open_document", serde_json::json!({"path": p("out/x.designcraft")})),
+        ("save_document", serde_json::json!({"path": p("shared/w.free-design")})),
+        ("open_document", serde_json::json!({"path": p("out/x.free-design")})),
         ("export_png", serde_json::json!({"path": up("scratch", &format!("outside{sep}p.png"))})),
     ];
     let read2 = format!("--automation-read-root={}", p("shared"));
@@ -524,24 +524,24 @@ fn mcp_automation_roots_take_several_folders() {
     for (i, kind) in [(2, "read"), (3, "read"), (4, "read"), (8, "write"), (9, "write"), (10, "write"), (11, "read"), (12, "write")] {
         assert!(text(&replies[i]).contains(&format!("outside the {kind} roots ")), "{i}: {}", text(&replies[i]));
     }
-    assert!(base.join("out/x.designcraft").is_file() && base.join("scratch/y.designcraft").is_file());
-    for f in ["z.designcraft", "scratch2/z.designcraft", "shared/w.designcraft", "outside/p.png"] {
+    assert!(base.join("out/x.free-design").is_file() && base.join("scratch/y.free-design").is_file());
+    for f in ["z.free-design", "scratch2/z.free-design", "shared/w.free-design", "outside/p.png"] {
         assert!(!base.join(f).exists(), "{f} was written outside the write roots");
     }
 
     // A link in one root that leads out of all of them is outside, for reading and for writing.
     #[cfg(unix)]
     {
-        std::os::unix::fs::symlink(base.join("outside/secret.designcraft"), base.join("shared/leak.designcraft")).unwrap();
+        std::os::unix::fs::symlink(base.join("outside/secret.free-design"), base.join("shared/leak.free-design")).unwrap();
         std::os::unix::fs::symlink(base.join("outside"), base.join("scratch/away")).unwrap();
         let calls = [
-            ("open_document", serde_json::json!({"path": p("shared/leak.designcraft")})),
-            ("save_document", serde_json::json!({"path": p("scratch/away/x.designcraft")})),
+            ("open_document", serde_json::json!({"path": p("shared/leak.free-design")})),
+            ("save_document", serde_json::json!({"path": p("scratch/away/x.free-design")})),
         ];
         let (_, _, replies) = mcp_session(&args, &calls);
         assert!(text(&replies[0]).contains("outside the read roots"), "{}", text(&replies[0]));
         assert!(text(&replies[1]).contains("outside the write roots"), "{}", text(&replies[1]));
-        assert!(!base.join("outside/x.designcraft").exists());
+        assert!(!base.join("outside/x.free-design").exists());
     }
     let _ = std::fs::remove_dir_all(base);
 }
@@ -600,7 +600,7 @@ fn png_size(png: &[u8]) -> (u32, u32) {
 fn thumbnail_writes_the_saved_preview_fitted_to_the_size() {
     let dir = std::env::temp_dir().join(format!("dc-cli-thumb-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let doc = dir.join("a.designcraft");
+    let doc = dir.join("a.free-design");
     make_document(&doc);
     let preview = designcraft_format::read_preview(std::fs::File::open(&doc).unwrap()).unwrap();
     let (pw, ph) = png_size(&preview);
@@ -628,12 +628,12 @@ fn thumbnail_writes_the_saved_preview_fitted_to_the_size() {
 fn thumbnail_of_a_file_without_a_preview_fails_and_writes_nothing() {
     let dir = std::env::temp_dir().join(format!("dc-cli-thumb-none-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let with = dir.join("with.designcraft");
+    let with = dir.join("with.free-design");
     make_document(&with);
     let doc = designcraft_format::load(&std::fs::read(&with).unwrap()).unwrap();
-    let without = dir.join("without.designcraft");
+    let without = dir.join("without.free-design");
     std::fs::write(&without, designcraft_format::save(&doc).unwrap()).unwrap();
-    let text = dir.join("notes.designcraft");
+    let text = dir.join("notes.free-design");
     std::fs::write(&text, "not a document").unwrap();
     for input in [&without, &text] {
         let png = dir.join("out.png");
@@ -653,13 +653,13 @@ fn thumbnail_of_a_file_without_a_preview_fails_and_writes_nothing() {
 fn thumbnail_refuses_an_output_that_names_the_input() {
     let dir = std::env::temp_dir().join(format!("dc-cli-thumb-self-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let doc = dir.join("a.designcraft");
+    let doc = dir.join("a.free-design");
     make_document(&doc);
     let saved = std::fs::read(&doc).unwrap();
     #[cfg(unix)]
-    let mut outs = vec![doc.clone(), dir.join(".").join("a.designcraft")];
+    let mut outs = vec![doc.clone(), dir.join(".").join("a.free-design")];
     #[cfg(not(unix))]
-    let outs = vec![doc.clone(), dir.join(".").join("a.designcraft")];
+    let outs = vec![doc.clone(), dir.join(".").join("a.free-design")];
     #[cfg(unix)]
     {
         let link = dir.join("link.png");
@@ -685,7 +685,7 @@ fn thumbnail_refuses_an_output_that_names_the_input() {
 fn thumbnail_replaces_another_existing_file() {
     let dir = std::env::temp_dir().join(format!("dc-cli-thumb-other-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let doc = dir.join("a.designcraft");
+    let doc = dir.join("a.free-design");
     make_document(&doc);
     let png = dir.join("old.png");
     std::fs::write(&png, b"an older thumbnail").unwrap();
@@ -710,7 +710,7 @@ fn the_argument_parser_refuses_what_it_cannot_mean() {
         let out = cli().args([sub, "--help"]).output().unwrap();
         assert!(out.status.success(), "{sub} --help: {}", String::from_utf8_lossy(&out.stderr));
         let text = String::from_utf8_lossy(&out.stdout);
-        assert!(text.contains(&format!("designcraft-cli {sub}")), "{sub} --help names it: {text:?}");
+        assert!(text.contains(&format!("freehold-design-cli {sub}")), "{sub} --help names it: {text:?}");
         assert!(!text.contains("unknown option"), "{sub} --help: {text:?}");
     }
     // `script --help` keeps its own longer help, which it had already.
@@ -774,7 +774,7 @@ fn an_argument_that_is_not_utf8_is_an_error_not_a_panic() {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
 
-    let out = cli().arg("info").arg(OsStr::from_bytes(b"/tmp/caf\xe9.designcraft")).output().unwrap();
+    let out = cli().arg("info").arg(OsStr::from_bytes(b"/tmp/caf\xe9.free-design")).output().unwrap();
     let err = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(1), "an error, not a panic (101): {err:?}");
     assert!(err.contains("not valid UTF-8"), "{err:?}");
@@ -793,7 +793,7 @@ fn an_unknown_subcommand_is_an_error_even_with_help_after_it() {
             assert_eq!(out.status.code(), Some(1), "{sub} {help} must fail");
             assert!(out.stdout.is_empty(), "{sub} {help} must not answer on stdout: {:?}", String::from_utf8_lossy(&out.stdout));
             let err = String::from_utf8_lossy(&out.stderr);
-            assert!(err.contains("usage: designcraft-cli"), "{sub} {help}: {err:?}");
+            assert!(err.contains("usage: freehold-design-cli"), "{sub} {help}: {err:?}");
         }
     }
 

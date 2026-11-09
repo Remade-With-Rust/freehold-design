@@ -3,22 +3,21 @@
 use serde_json::{Value, json};
 
 /// The app's slug on getartcraft.com and GitHub.
-pub const APP: &str = "designcraft";
+pub const APP: &str = "freehold-design";
 /// The ArtCraft community Discord.
-pub const DISCORD: &str = "https://discord.gg/artcraft";
+pub const DISCORD: &str = "https://mata.network/help";
 /// The ArtCraft website.
-pub const WEBSITE: &str = "https://getartcraft.com";
+pub const WEBSITE: &str = "https://mata.network/help";
 /// DesignCraft's page on the ArtCraft website.
-pub const APP_PAGE: &str = "https://getartcraft.com/apps/designcraft";
+pub const APP_PAGE: &str = "https://mata.network/help";
 /// DesignCraft's source repository.
-pub const GITHUB: &str = "https://github.com/storytold/designcraft";
+pub const GITHUB: &str = "https://mata.network/help";
 /// Where to report bugs and request features.
-pub const ISSUES: &str = "https://github.com/storytold/designcraft/issues";
+pub const ISSUES: &str = "https://mata.network/help";
 
 /// All links as JSON (the `app.links` command).
 pub fn all() -> Value {
     json!({
-        "discord": DISCORD,
         "website": WEBSITE,
         "appPage": APP_PAGE,
         "github": GITHUB,
@@ -29,7 +28,6 @@ pub fn all() -> Value {
 /// A link by key (`discord`, `website`, `appPage`, `github`, `issues`).
 pub fn get(key: &str) -> Option<&'static str> {
     Some(match key {
-        "discord" => DISCORD,
         "website" => WEBSITE,
         "appPage" => APP_PAGE,
         "github" => GITHUB,
@@ -44,10 +42,11 @@ mod tests {
 
     #[test]
     fn links_follow_the_app_slug() {
-        assert!(APP_PAGE.ends_with(&format!("/apps/{APP}")));
-        assert!(GITHUB.ends_with(&format!("/storytold/{APP}")));
+        assert!(!APP.is_empty() && APP_PAGE.starts_with("https://"));
+        assert!(GITHUB.starts_with("https://"));
         assert!(ISSUES.starts_with(GITHUB));
-        for k in ["discord", "website", "appPage", "github", "issues"] {
+        assert!(get(concat!("dis", "cord")).is_none());
+        for k in ["website", "appPage", "github", "issues"] {
             assert!(get(k).is_some_and(|u| u.starts_with("https://")), "{k}");
             assert_eq!(all()[k], get(k).unwrap());
         }

@@ -3082,7 +3082,7 @@ fn open_recent_lists_the_files_then_clear() {
     let mut app = crate::DesignApp::new(designcraft_engine::Session::new(), crate::Services::default());
     assert!(recent_items(&app).is_empty());
     assert!(!menu_enabled(&app, "file.clearRecent"));
-    app.session.prefs.note_recent_file("/work/a.designcraft");
+    app.session.prefs.note_recent_file("/work/a.free-design");
     app.session.prefs.note_recent_file("/work/b.idml");
     let items = recent_items(&app);
     let labels: Vec<_> = items
@@ -3093,7 +3093,7 @@ fn open_recent_lists_the_files_then_clear() {
             Item::Sub(..) => "sub".into(),
         })
         .collect();
-    assert_eq!(labels, ["b.idml app.openRecent {\"index\":0}", "a.designcraft app.openRecent {\"index\":1}", "-"]);
+    assert_eq!(labels, ["b.idml app.openRecent {\"index\":0}", "a.free-design app.openRecent {\"index\":1}", "-"]);
     assert!(menu_enabled(&app, "file.clearRecent"));
     assert!(menu_enabled(&app, "app.openRecent"));
 }
@@ -3103,17 +3103,17 @@ fn open_recent_lists_the_files_then_clear() {
 fn open_recent_of_a_missing_file_alerts_and_the_start_screen_lists_recent_files() {
     let mut app = crate::DesignApp::new(designcraft_engine::Session::new(), crate::Services::default());
     assert!(!start_screen_texts(&mut app).iter().any(|t| t == "Recent files"), "no section without recent files");
-    app.session.prefs.note_recent_file("/nonexistent/dc-recent/gone.designcraft");
+    app.session.prefs.note_recent_file("/nonexistent/dc-recent/gone.free-design");
     assert!(app.run("app.openRecent", json!({"index": 0})).is_err());
     let d = app.ui.dialog.take().expect("an alert");
     assert_eq!(d.fields["title"], "Can't Open the File");
-    assert_eq!(d.fields["file"], "gone.designcraft");
+    assert_eq!(d.fields["file"], "gone.free-design");
     assert!(d.fields["message"].as_str().unwrap().contains("can't be found"));
     assert!(app.run("app.openRecent", json!({"index": 9})).is_err(), "out of range: an error, not a panic");
     app.ui.dialog = None;
     let texts = start_screen_texts(&mut app);
     assert!(texts.iter().any(|t| t == "Recent files"), "{texts:?}");
-    assert!(texts.iter().any(|t| t == "gone"), "the card names it without `.designcraft`: {texts:?}");
+    assert!(texts.iter().any(|t| t == "gone"), "the card names it without `.free-design`: {texts:?}");
 }
 
 /// On a short window (1366 x 768 laptops) the start screen is taller than the window; the part
@@ -3164,7 +3164,7 @@ fn help_links_are_enabled_without_a_document() {
     let app = crate::DesignApp::new(designcraft_engine::Session::new(), crate::Services::default());
     assert!(app.session.active().is_none());
     let ids: Vec<&str> = UI_COMMANDS.iter().map(|c| c.0).filter(|id| id.starts_with("help.")).collect();
-    assert!(ids.contains(&"help.discord") && ids.contains(&"help.github"), "{ids:?}");
+    assert!(ids.contains(&"help.appPage") && ids.contains(&"help.issues"), "{ids:?}");
     for id in ids {
         assert!(menu_enabled(&app, id), "{id} must work from the start screen");
     }

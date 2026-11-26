@@ -241,14 +241,18 @@ fn damaged_data(e: &rusty_jpeg::decode::Error) -> bool {
 }
 
 /// The header of a JPEG decoded here, once `read_info` has succeeded: the layouts rusty_jpeg 0.4.7
-/// decoded, plus arithmetic coding at 8 bits (zune-jpeg refuses it, so such a file couldn't open
-/// before). Samples wider than 8 bits stay where 0.4.7 left them: lossless grey is read (`Luma16`,
-/// unscaled, as before); 12-bit DCT, wide lossless colour and two-component lossless are refused,
-/// as before. rusty_jpeg 0.4.14 decodes those, but with two bytes a sample, which the 8-bit buffers
-/// here would misread.
+/// decoded, and no others. Arithmetic coding stays refused although 0.4.14 decodes it: PDF export
+/// passes a JPEG through to krilla, which can't read it, so such a picture would show on screen and
+/// be left out of the PDF. Samples wider than 8 bits stay where 0.4.7 left them: lossless grey is
+/// read (`Luma16`, unscaled, as before); 12-bit DCT, wide lossless colour and two-component lossless
+/// are refused, as before. rusty_jpeg 0.4.14 decodes those, but with two bytes a sample, which the
+/// 8-bit buffers here would misread.
 pub(crate) fn jpeg_takes(dec: &rusty_jpeg::decode::Decoder<&[u8]>) -> Result<rusty_jpeg::decode::ImageInfo, rusty_jpeg::decode::Error> {
     use rusty_jpeg::decode::{CodingProcess, Error, UnsupportedFeature};
     let frame = dec.frame_header().ok_or_else(|| Error::Format("JPEG header without a frame".into()))?;
+    if frame.arithmetic_coding {
+        return Err(Error::Unsupported(UnsupportedFeature::ArithmeticEntropyCoding));
+    }
     if frame.precision > 8 && (frame.coding_process != CodingProcess::Lossless || frame.components != 1) {
         return Err(Error::Unsupported(UnsupportedFeature::SamplePrecision(frame.precision)));
     }

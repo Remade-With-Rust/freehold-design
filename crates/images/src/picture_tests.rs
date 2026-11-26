@@ -297,6 +297,21 @@ fn a_jpeg_with_restart_markers_out_of_step_is_refused_as_with_0_4_7() {
     assert!(load(&swapped).is_err());
 }
 
+/// An arithmetic-coded frame (SOF9) is refused as rusty_jpeg 0.4.7 refused it, at the header
+/// already, though 0.4.14 reads its header: PDF export couldn't embed such a picture.
+#[test]
+fn an_arithmetic_coded_jpeg_is_refused_as_with_0_4_7() {
+    let mut j = gradient_jpeg(false);
+    let sof = j.windows(2).position(|w| w == [0xFF, 0xC0]).unwrap();
+    j[sof + 1] = 0xC9;
+    let mut dec = rusty_jpeg::decode::Decoder::new(&j[..]);
+    dec.read_info().expect("rusty_jpeg 0.4.14 reads an SOF9 header");
+    assert!(dec.frame_header().unwrap().arithmetic_coding);
+    assert_eq!(dimensions(&j), None);
+    assert_eq!(color_type(&j), None);
+    assert!(load(&j).is_err());
+}
+
 /// A four-channel JPEG whose data has a bad Huffman code is not decoded to inks by rusty_jpeg's
 /// repair (0.4.7 refused it there too): `decode_rgba` goes on to `picture`, as before. An intact one
 /// and one only missing its end-of-image marker still give the same inks.

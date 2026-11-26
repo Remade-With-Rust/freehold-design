@@ -16,7 +16,8 @@ pub(crate) fn decode_cmyk(bytes: &[u8]) -> Option<(CmykRaster, Option<Vec<u8>>)>
     }
     let mut d = Decoder::new(bytes);
     d.read_info().ok()?;
-    let info = d.info()?;
+    // 12-bit CMYK stays refused, as with rusty_jpeg 0.4.7.
+    let info = crate::picture::jpeg_takes(&d).ok()?;
     if info.pixel_format != PixelFormat::CMYK32 {
         return None;
     }
@@ -32,13 +33,20 @@ pub(crate) fn decode_cmyk(bytes: &[u8]) -> Option<(CmykRaster, Option<Vec<u8>>)>
     // YCCK as the RGB of its YCbCr channels plus 255 − K, which are the inks too. (Asking for the
     // channels as stored, `ColorTransform::None`, lays each row out as planes, C..C M..M Y..Y K..K,
     // instead of interleaving them in 0.4.6.)
-    let run = |data: &[u8]| {
+    let run = |data: &[u8]| -> Result<(Vec<u8>, Option<Vec<u8>>), rusty_jpeg::decode::Error> {
         let mut d = Decoder::new(data);
         if adobe == Some(1) {
             d.set_color_transform(ColorTransform::CMYK);
         }
         d.set_max_decoding_buffer_size(MAX_BYTES);
-        d.decode().map(|px| (px, d.icc_profile()))
+        let px = d.decode()?;
+        // rusty_jpeg 0.4.9 and later recover damaged data; a repair 0.4.7 didn't make (a bad
+        // Huffman code and the rest) isn't decoded here, as 0.4.7 refused it: the file goes on to
+        // `picture`, which decides as before.
+        if d.warnings().iter().any(|w| !crate::picture::jpeg_repair_kept(w)) {
+            return Err(rusty_jpeg::decode::Error::Format("damaged JPEG data".into()));
+        }
+        Ok((px, d.icc_profile()))
     };
     let (mut px, icc) = match run(bytes) {
         Ok(r) => r,

@@ -47,13 +47,13 @@ use designcraft_engine::Session;
 use serde_json::{Value, json};
 
 /// The usage block. Shared by `--help` (stdout, success) and an unknown command (stderr, failure).
-const USAGE: &str = "usage: designcraft-cli run [--in FILE | --sample] [--cmd ID[=JSON]]... [--page N] [--scale S] [--pdf-options JSON] [--export OUT] [--all-pages DIR]\n         (--page, --scale and --pdf-options apply to the exports that follow them)\n       designcraft-cli commands [FILTER]\n       designcraft-cli describe COMMAND\n       designcraft-cli script [FILE|-] [--in FILE | --sample] [--connect PORT] [--save OUT] [--export OUT] [--keep-going]\n       designcraft-cli app [--port PORT] COMMAND [JSON] | --method METHOD [JSON]\n       designcraft-cli mcp [--connect PORT] [--sample] [--automation-read-root DIR]... [--automation-write-root DIR]...\n         the roots confine every file the agent's commands read (open, placed images, data sources, libraries) and\n         write (save, export, package) to those folders, links followed. Each may be given more than once; a kind\n         left out grants none of its access.\n         They run the in-process server, so they conflict with --connect (a running app is not confined by them).\n       designcraft-cli perf [--pages N] [--runs N] [--strict]\n       designcraft-cli bench FILE [--runs N]\n       designcraft-cli validate-pdf FILE.pdf [--standard x4|x1a]  # built-in PDF/X checks (including visible unembedded fonts; the standard defaults to the file's own)\n       designcraft-cli thumbnail FILE.designcraft OUT.png [SIZE]  # the saved first-page preview, at most SIZE px\n       designcraft-cli links\n       designcraft-cli --version";
+const USAGE: &str = "usage: freehold-design-cli run [--in FILE | --sample] [--cmd ID[=JSON]]... [--page N] [--scale S] [--pdf-options JSON] [--export OUT] [--all-pages DIR]\n         (--page, --scale and --pdf-options apply to the exports that follow them)\n       freehold-design-cli commands [FILTER]\n       freehold-design-cli describe COMMAND\n       freehold-design-cli script [FILE|-] [--in FILE | --sample] [--connect PORT] [--save OUT] [--export OUT] [--keep-going]\n       freehold-design-cli app [--port PORT] COMMAND [JSON] | --method METHOD [JSON]\n       freehold-design-cli mcp [--connect PORT] [--sample] [--automation-read-root DIR]... [--automation-write-root DIR]...\n         the roots confine every file the agent's commands read (open, placed images, data sources, libraries) and\n         write (save, export, package) to those folders, links followed. Each may be given more than once; a kind\n         left out grants none of its access.\n         They run the in-process server, so they conflict with --connect (a running app is not confined by them).\n       freehold-design-cli perf [--pages N] [--runs N] [--strict]\n       freehold-design-cli bench FILE [--runs N]\n       freehold-design-cli validate-pdf FILE.pdf [--standard x4|x1a]  # built-in PDF/X checks (including visible unembedded fonts; the standard defaults to the file's own)\n       freehold-design-cli thumbnail FILE.free-design OUT.png [SIZE]  # the saved first-page preview, at most SIZE px\n       freehold-design-cli links\n       freehold-design-cli --version";
 
 /// `script --help`: the script syntax, otherwise only in `describe script.run` and docs/agents.md.
-const SCRIPT_HELP: &str = r#"usage: designcraft-cli script [FILE|-] [--in FILE | --sample] [--connect PORT] [--save OUT] [--export OUT] [--keep-going]
+const SCRIPT_HELP: &str = r#"usage: freehold-design-cli script [FILE|-] [--in FILE | --sample] [--connect PORT] [--save OUT] [--export OUT] [--keep-going]
 
 Runs a command script from FILE (stdin when FILE is `-` or missing), headless or, with
---connect PORT, in the running app (designcraft --control PORT).
+--connect PORT, in the running app (freehold-design --control PORT).
 
 Script text, one step per line:
   command.id {"param": 1}     also `command.id={json}`, or `command.id` alone
@@ -72,11 +72,11 @@ References to earlier results (in string parameters):
 Text parameters: "\n" starts a new paragraph, "\u2028" is a forced line break, "\t" a tab.
 "\u000b" (Word's line break, Chr(11)) is read as a forced line break too.
 Most commands ignore parameters they do not know instead of rejecting them: check names
-with `designcraft-cli describe COMMAND`.
+with `freehold-design-cli describe COMMAND`.
 
 Options:
-  --in FILE / --sample   open a document (.designcraft or .idml) or the sample first
-  --save OUT             save as .designcraft after the script succeeds
+  --in FILE / --sample   open a document (.free-design or .idml) or the sample first
+  --save OUT             save as .free-design after the script succeeds
   --export OUT           export after the script succeeds (.pdf, .idml, .epub, .pptx, .png, .jpg); repeatable
   --keep-going           run every step, recording failures as {"error": ...} results
 
@@ -86,8 +86,7 @@ non-zero exit when a step fails."#;
 /// The links line under the usage block.
 fn usage_footer() -> String {
     format!(
-        "\nCommunity: {}  ·  {}  ·  {}",
-        designcraft_engine::links::DISCORD,
+        "\nHelp: {}  ·  Problems: {}",
         designcraft_engine::links::APP_PAGE,
         designcraft_engine::links::GITHUB
     )
@@ -99,7 +98,7 @@ fn stdout_failed(e: std::io::Error) -> ! {
     if e.kind() == std::io::ErrorKind::BrokenPipe {
         std::process::exit(0);
     }
-    eprintln!("designcraft-cli: can't write to stdout: {e}");
+    eprintln!("freehold-design-cli: can't write to stdout: {e}");
     std::process::exit(1);
 }
 
@@ -139,8 +138,8 @@ fn is_subcommand(sub: &str) -> bool {
 fn usage_subcommand(line: &str) -> Option<&str> {
     let trimmed = line.trim_start();
     trimmed
-        .strip_prefix("usage: designcraft-cli ")
-        .or_else(|| trimmed.strip_prefix("designcraft-cli "))
+        .strip_prefix("usage: freehold-design-cli ")
+        .or_else(|| trimmed.strip_prefix("freehold-design-cli "))
         .and_then(|rest| rest.split_whitespace().next())
 }
 
@@ -170,7 +169,7 @@ fn main() -> ExitCode {
         match arg.into_string() {
             Ok(a) => args.push(a),
             Err(bad) => {
-                eprintln!("designcraft-cli: `{}` is not valid UTF-8, so it cannot be used as an argument", bad.to_string_lossy());
+                eprintln!("freehold-design-cli: `{}` is not valid UTF-8, so it cannot be used as an argument", bad.to_string_lossy());
                 return ExitCode::FAILURE;
             }
         }
@@ -193,7 +192,7 @@ fn main() -> ExitCode {
     }
     match args.first().map(String::as_str) {
         Some("--version" | "-V" | "version") => {
-            outln!("designcraft-cli {}", env!("CARGO_PKG_VERSION"));
+            outln!("freehold-design-cli {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
         Some("run") => report(run(&args[1..])),
@@ -219,8 +218,8 @@ fn main() -> ExitCode {
         Some("validate-pdf") => report(validate_pdf(args.get(1..).unwrap_or_default())),
         Some("thumbnail") => report(thumbnail(&args[1..])),
         Some("links") => {
-            use designcraft_engine::links::{APP_PAGE, DISCORD, GITHUB, ISSUES, WEBSITE};
-            outln!("Discord   {DISCORD}\nWebsite   {WEBSITE}\nApp page  {APP_PAGE}\nGitHub    {GITHUB}\nIssues    {ISSUES}");
+            use designcraft_engine::links::{APP_PAGE, ISSUES};
+            outln!("Help      {APP_PAGE}\nProblems  {ISSUES}");
             ExitCode::SUCCESS
         }
         // Asking for help is not an error: it goes to stdout and succeeds. An unknown command
@@ -242,14 +241,14 @@ fn report(r: Result<(), String>) -> ExitCode {
     match r {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("designcraft-cli: {e}");
+            eprintln!("freehold-design-cli: {e}");
             ExitCode::FAILURE
         }
     }
 }
 
 fn validate_pdf(args: &[String]) -> Result<(), String> {
-    const USAGE: &str = "usage: designcraft-cli validate-pdf FILE.pdf [--standard x4|x1a]";
+    const USAGE: &str = "usage: freehold-design-cli validate-pdf FILE.pdf [--standard x4|x1a]";
     let mut path = None;
     let mut standard = None;
     let mut it = args.iter();
@@ -286,7 +285,7 @@ fn validate_pdf(args: &[String]) -> Result<(), String> {
 /// (`packaging/linux/ai.storyteller.designcraft.thumbnailer`), so it only reads the preview: a file
 /// without one fails, and the file manager keeps the file type's icon.
 fn thumbnail(args: &[String]) -> Result<(), String> {
-    const USAGE: &str = "usage: designcraft-cli thumbnail FILE.designcraft OUT.png [SIZE]";
+    const USAGE: &str = "usage: freehold-design-cli thumbnail FILE.free-design OUT.png [SIZE]";
     let [input, out, rest @ ..] = args else { return Err(USAGE.into()) };
     let size = match rest {
         [] => None,
@@ -298,7 +297,7 @@ fn thumbnail(args: &[String]) -> Result<(), String> {
     }
     let file = std::fs::File::open(input).map_err(|e| format!("{input}: {e}"))?;
     let preview = designcraft_format::read_preview(std::io::BufReader::new(file))
-        .ok_or_else(|| format!("{input} has no preview (a DesignCraft file saved before they had one, or not a DesignCraft file)"))?;
+        .ok_or_else(|| format!("{input} has no preview (a Freehold Design file saved before they had one, or not a Freehold Design file)"))?;
     let png = fit_png(preview, size).map_err(|e| format!("{input}: the preview can't be read: {e}"))?;
     designcraft_engine::atomic::write_atomic(std::path::Path::new(out), &png).map_err(|e| format!("{out}: {e}"))
 }
@@ -353,7 +352,7 @@ fn mcp(args: &[String]) -> Result<(), String> {
             "--sample" => sample = true,
             other => {
                 return Err(format!(
-                    "unknown mcp option `{other}` (usage: designcraft-cli mcp [--connect PORT] [--sample] [--automation-read-root DIR]... [--automation-write-root DIR]...)"
+                    "unknown mcp option `{other}` (usage: freehold-design-cli mcp [--connect PORT] [--sample] [--automation-read-root DIR]... [--automation-write-root DIR]...)"
                 ));
             }
         }
@@ -371,7 +370,7 @@ so drop --connect (or use --connect without the roots)"
             let addr = control_addr(&c);
             Box::new(
                 Remote::connect(&addr)
-                    .map_err(|e| format!("cannot connect to the DesignCraft app at {addr}: {e} (start it with `designcraft --control PORT`)"))?,
+                    .map_err(|e| format!("cannot connect to the Freehold Design app at {addr}: {e} (start it with `freehold-design --control PORT`)"))?,
             )
         }
         None => {
@@ -383,13 +382,13 @@ so drop --connect (or use --connect without the roots)"
             if let Some(roots) = roots {
                 // Every thread of this process, not only the server's: nothing reaches past the roots.
                 file_access::confine_process(roots.clone());
-                eprintln!("designcraft-cli: files confined: {}", roots.describe());
+                eprintln!("freehold-design-cli: files confined: {}", roots.describe());
                 h = h.with_automation_roots(Some(roots));
             }
             Box::new(h)
         }
     };
-    eprintln!("designcraft-cli: MCP server on stdio ({})", backend.describe());
+    eprintln!("freehold-design-cli: MCP server on stdio ({})", backend.describe());
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
     Server::new(backend).serve(stdin.lock(), stdout.lock()).map_err(|e| e.to_string())
@@ -447,7 +446,7 @@ impl Export {
         Ok(match ext.as_deref() {
             None | Some("png" | "jpg" | "jpeg") => Export::Image,
             Some("pdf") => Export::Pdf,
-            Some("designcraft") => Export::Document,
+            Some("free-design" | "designcraft") => Export::Document,
             Some("idml") => Export::Command("file.exportIdml"),
             Some("epub") => Export::Command("file.exportEpub"),
             Some("pptx") => Export::Pptx,
@@ -455,7 +454,7 @@ impl Export {
             // The story being edited or of the selected frame.
             Some("rtf" | "txt") => Export::Command("file.exportText"),
             Some(_) => {
-                return Err(format!("--export {out}: unknown file type (.png, .jpg, .pdf, .designcraft, .idml, .epub, .pptx, .html, .rtf, .txt)"));
+                return Err(format!("--export {out}: unknown file type (.png, .jpg, .pdf, .free-design, .idml, .epub, .pptx, .html, .rtf, .txt)"));
             }
         })
     }
@@ -610,7 +609,7 @@ fn export(s: &mut Session, out: &str, page: usize, scale: f64) -> Result<(), Str
 
 /// `describe ID`: one command's documentation.
 fn describe(id: Option<&str>) -> Result<(), String> {
-    let id = id.ok_or("usage: designcraft-cli describe COMMAND")?;
+    let id = id.ok_or("usage: freehold-design-cli describe COMMAND")?;
     let s = Session::new();
     let all = serde_json::to_value(s.commands()).map_err(|e| e.to_string())?;
     let c = all.as_array().and_then(|a| a.iter().find(|c| c["id"] == id)).ok_or_else(|| {
@@ -682,7 +681,7 @@ fn script(args: &[String]) -> Result<(), String> {
             let addr = control_addr(c);
             Box::new(
                 Remote::connect(&addr)
-                    .map_err(|e| format!("cannot connect to the DesignCraft app at {addr}: {e} (start it with `designcraft --control PORT`)"))?,
+                    .map_err(|e| format!("cannot connect to the Freehold Design app at {addr}: {e} (start it with `freehold-design --control PORT`)"))?,
             )
         }
         None => Box::new(Headless::with_document()),
@@ -748,13 +747,13 @@ fn app(args: &[String]) -> Result<(), String> {
     }
     let addr = control_addr(&port);
     let mut r = Remote::connect(&addr)
-        .map_err(|e| format!("cannot connect to the DesignCraft app at {addr}: {e} (start it with `designcraft --control {port}`)"))?;
+        .map_err(|e| format!("cannot connect to the Freehold Design app at {addr}: {e} (start it with `freehold-design --control {port}`)"))?;
     let json_arg =
         |s: Option<&String>| -> Result<Value, String> { s.map_or(Ok(json!({})), |t| serde_json::from_str(t).map_err(|e| format!("bad JSON: {e}"))) };
     let out = match method {
         Some(m) => r.call(&m, json_arg(rest.first())?)?,
         None => {
-            let cmd = rest.first().ok_or("usage: designcraft-cli app [--port PORT] COMMAND [JSON]")?;
+            let cmd = rest.first().ok_or("usage: freehold-design-cli app [--port PORT] COMMAND [JSON]")?;
             r.call("engine.execute", json!({"command": cmd, "params": json_arg(rest.get(1))?}))?
         }
     };

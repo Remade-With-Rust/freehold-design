@@ -14,17 +14,17 @@ fn main() {
     }
     let mut res = winresource::WindowsResource::new();
     res.set_icon("../../assets/app-icon/designcraft.ico")
-        .set("ProductName", "DesignCraft")
-        .set("FileDescription", "DesignCraft page layout")
-        .set("CompanyName", "Learning Machines LLC")
-        .set("LegalCopyright", "Copyright (c) the DesignCraft authors. MIT OR Apache-2.0.")
-        .set("OriginalFilename", "designcraft.exe")
-        .set("InternalName", "designcraft");
+        .set("ProductName", "Freehold Design")
+        .set("FileDescription", "Freehold Design page layout")
+        .set("CompanyName", "Freehold")
+        .set("LegalCopyright", "Copyright (c) 2026 ArtCraft Team and the DesignCraft contributors, and the Freehold Design contributors. MIT OR Apache-2.0.")
+        .set("OriginalFilename", "freehold-design.exe")
+        .set("InternalName", "freehold-design");
     if let Err(e) = res.compile() {
         if std::env::var_os("DESIGNCRAFT_REQUIRE_WINRES").is_some() {
             eprintln!("embedding Windows resources failed: {e}");
             std::process::exit(1);
         }
-        println!("cargo:warning=designcraft.exe built without icon/version resources: {e}");
+        println!("cargo:warning=freehold-design.exe built without icon/version resources: {e}");
     }
 }

@@ -53,12 +53,34 @@ impl Remote {
                     s.set_read_timeout(Some(Duration::from_secs(90))).ok();
                     let read = s.try_clone()?;
                     self.conn = Some((BufReader::new(read), s));
+                    self.authenticate()?;
                     return Ok(());
                 }
                 Err(e) => last = e,
             }
         }
         Err(last)
+    }
+
+    /// The control channel's handshake (Freehold), when a token is known for this address. Only to this
+    /// machine: a token never goes to another host. Without one, the app refuses the first request and
+    /// says why.
+    fn authenticate(&mut self) -> std::io::Result<()> {
+        use std::io::Read as _;
+        let local = self.addr.starts_with("127.0.0.1:") || self.addr.starts_with("localhost:");
+        let token = if local { designcraft_engine::control_auth::client_token(&self.addr).ok() } else { None };
+        let (Some(token), Some((reader, writer))) = (token, self.conn.as_mut()) else { return Ok(()) };
+        writer.write_all(format!("{}\n", designcraft_engine::control_auth::auth_line(0, &token)).as_bytes())?;
+        writer.flush()?;
+        let mut reply = Vec::new();
+        reader.by_ref().take(4096).read_until(b'\n', &mut reply)?;
+        let v: Value = serde_json::from_slice(&reply).unwrap_or(Value::Null);
+        if v.get("ok").and_then(Value::as_bool) == Some(true) {
+            return Ok(());
+        }
+        self.conn = None;
+        let why = v.get("error").and_then(Value::as_str).unwrap_or("authentication required").to_string();
+        Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, why))
     }
 
     fn prepare_connection(&mut self) -> std::io::Result<()> {
@@ -103,13 +125,13 @@ impl Backend for Remote {
         let line = json!({"id": id, "method": method, "params": params}).to_string();
         if let Err(e) = self.prepare_connection() {
             self.conn = None;
-            return Err(format!("DesignCraft app at {} is not reachable: {e}; nothing was sent", self.addr));
+            return Err(format!("Freehold Design app at {} is not reachable: {e}; nothing was sent", self.addr));
         }
         let reply = match self.roundtrip(&line) {
             Ok(r) => r,
             Err(e) => {
                 self.conn = None;
-                return Err(format!("DesignCraft app at {}: {e}; operation may have completed; inspect state before retrying", self.addr));
+                return Err(format!("Freehold Design app at {}: {e}; operation may have completed; inspect state before retrying", self.addr));
             }
         };
         let v: Value = serde_json::from_str(reply.trim()).map_err(|e| format!("bad reply from app: {e}"))?;
@@ -125,7 +147,7 @@ impl Backend for Remote {
     }
 
     fn describe(&self) -> String {
-        format!("connected to the DesignCraft app at {}", self.addr)
+        format!("connected to the Freehold Design app at {}", self.addr)
     }
 }
 

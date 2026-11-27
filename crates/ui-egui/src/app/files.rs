@@ -315,7 +315,7 @@ impl DesignApp {
 /// IDML, and InDesign documents and templates (converted to IDML on open).
 pub fn opens_as_document(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
-    [".designcraft", ".idml", ".indd", ".indt"].iter().any(|ext| n.ends_with(ext))
+    [".free-design", ".designcraft", ".idml", ".indd", ".indt"].iter().any(|ext| n.ends_with(ext))
 }
 
 #[cfg(test)]
@@ -407,7 +407,7 @@ mod import_warning_tests {
         let story = d.story_mut(sid).unwrap();
         story.format_chars(0..6, |f| f.over.font_family = Some("Unavailable Test Family".into()));
         story.paras[0].para.grep_styles = Some(vec![designcraft_doc::GrepStyle { style: "Keep".into(), pattern: "[a-".into() }]);
-        let path = std::env::temp_dir().join(format!("designcraft-font-warning-{}.designcraft", std::process::id()));
+        let path = std::env::temp_dir().join(format!("designcraft-font-warning-{}.free-design", std::process::id()));
         app.run("file.save", json!({"path": path})).unwrap();
         let result = app.open_file("file.open", json!({"path": path}));
         std::fs::remove_file(&path).unwrap();
@@ -451,13 +451,13 @@ pub(crate) mod browser_import_tests {
         let native = designcraft_engine::cmd::base64_decode(app.run("file.serialize", json!({})).unwrap()["base64"].as_str().unwrap());
         for purpose in ["open", "drop"] {
             for (name, title) in [
-                ("Brochure.designcraft", "Brochure"),
-                ("Brochure.designcraft.designcraft", "Brochure.designcraft"),
-                ("Brochure.v2.designcraft", "Brochure.v2"),
+                ("Brochure.free-design", "Brochure"),
+                ("Brochure.free-design.free-design", "Brochure.free-design"),
+                ("Brochure.v2.free-design", "Brochure.v2"),
                 ("Brochure.indd", "Brochure.indd"),
                 ("Brochure.INDT", "Brochure.INDT"),
                 ("日本.DESIGNCRAFT", "日本"),
-                (".designcraft", ".designcraft"),
+                (".free-design", ".free-design"),
                 ("Brochure", "Brochure"),
             ] {
                 let before = app.session.documents().len();
@@ -570,7 +570,7 @@ pub(crate) mod browser_import_tests {
         source.execute("frame.create", &json!({"rect": [10, 10, 50, 50], "content": "text", "text": "placed"})).unwrap();
         let native = designcraft_engine::cmd::to_bytes(&source.doc().unwrap().doc).unwrap();
         let idml = designcraft_idml::export_idml(&source.doc().unwrap().doc);
-        for (name, bytes) in [("source.designcraft", native), ("source.idml", idml)] {
+        for (name, bytes) in [("source.free-design", native), ("source.idml", idml)] {
             let mut app = app();
             let request = app.import_request("place");
             deliver(&mut app, request, name, bytes.clone());
@@ -686,7 +686,7 @@ pub(crate) mod browser_import_tests {
         let mut app = app();
         let native = designcraft_engine::cmd::to_bytes(&app.session.doc().unwrap().doc).unwrap();
         let request = app.import_request("drop");
-        deliver(&mut app, request, "document.designcraft", native);
+        deliver(&mut app, request, "document.free-design", native);
         assert_eq!(app.session.documents().len(), 2);
         let request = app.import_request("drop");
         app.run("file.activate", json!({"index": 0})).unwrap();
@@ -779,7 +779,7 @@ mod load_styles_tests {
 
     /// An app with a document that has its own 8 pt Body, and a picker that answers with the client's file.
     fn app_and_file(test: &str) -> (DesignApp, std::path::PathBuf) {
-        let path = std::env::temp_dir().join(format!("designcraft-load-styles-{}-{test}.designcraft", std::process::id()));
+        let path = std::env::temp_dir().join(format!("designcraft-load-styles-{}-{test}.free-design", std::process::id()));
         std::fs::write(&path, client_bytes()).unwrap();
         let picked = path.to_string_lossy().to_string();
         let mut app = DesignApp::new(Session::new(), Services::default());
@@ -895,7 +895,7 @@ mod load_styles_tests {
         assert_eq!(request.purpose, "styles:character");
         // Another document is in front when the file arrives.
         app.run("file.new", json!({"title": "B"})).unwrap();
-        app.services.inbox.as_ref().unwrap().lock().unwrap().push(ImportedFile { request, name: "client.designcraft".into(), bytes: client_bytes() });
+        app.services.inbox.as_ref().unwrap().lock().unwrap().push(ImportedFile { request, name: "client.free-design".into(), bytes: client_bytes() });
         app.drain_inbox();
         assert_eq!(app.session.active_index(), Some(0));
         assert_eq!(names(&app), (vec![], vec!["Lead".to_string()]));

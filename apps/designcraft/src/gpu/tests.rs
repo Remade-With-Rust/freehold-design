@@ -390,7 +390,7 @@ fn the_skip_list_is_an_argument() {
     assert_eq!(skip_arg("--gpu-skip=Dx12:10de:2204,Dx12"), Some(vec!["Dx12:10de:2204".to_string(), "Dx12".to_string()]));
     assert_eq!(skip_arg("--gpu-skip="), Some(vec![]));
     assert_eq!(skip_arg("--gpu-skip"), None);
-    assert_eq!(skip_arg("layout.designcraft"), None);
+    assert_eq!(skip_arg("layout.free-design"), None);
 }
 
 #[test]

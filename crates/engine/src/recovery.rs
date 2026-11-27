@@ -32,12 +32,12 @@ use crate::{DocState, EngineError, Result, Session};
 pub fn default_dir() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     if cfg!(target_os = "macos") {
-        return home.map(|h| h.join("Library/Application Support/DesignCraft/Recovery"));
+        return home.map(|h| h.join("Library/Application Support/Freehold Design/Recovery"));
     }
     if cfg!(target_os = "windows") {
-        return std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("DesignCraft").join("Recovery"));
+        return std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("Freehold Design").join("Recovery"));
     }
-    std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).or_else(|| home.map(|h| h.join(".local/share"))).map(|d| d.join("designcraft/recovery"))
+    std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).or_else(|| home.map(|h| h.join(".local/share"))).map(|d| d.join("freehold-design/recovery"))
 }
 
 /// This process's folder in a recovery folder, with the lock that says it is still running.
@@ -340,7 +340,7 @@ fn access(dir: &Path, created: bool) -> Result<Access> {
 fn check_unheld(dir: &Path) -> Result<()> {
     let path = dir.join(LOCK);
     let in_use =
-        || EngineError::Other(format!("{}: another running DesignCraft keeps its recovery data here; choose another recovery folder", dir.display()));
+        || EngineError::Other(format!("{}: another running Freehold Design keeps its recovery data here; choose another recovery folder", dir.display()));
     match std::fs::symlink_metadata(&path) {
         Ok(metadata) if is_link_like(&metadata) || !metadata.file_type().is_file() => return Err(in_use()),
         Ok(_) => {}
@@ -410,7 +410,7 @@ fn remove_emptied(dir: &Path) {
         let name = name.to_string_lossy();
         let numbered = path.file_stem().and_then(std::ffi::OsStr::to_str).is_some_and(|s| s.parse::<u64>().is_ok());
         // Metadata whose document has gone, and a file a crash left half written.
-        if (numbered && name.ends_with(".json")) || (name.starts_with(".designcraft-recovery-") && name.ends_with(".tmp")) {
+        if (numbered && name.ends_with(".json")) || (name.starts_with(".free-design-recovery-") && name.ends_with(".tmp")) {
             left.push(path);
         } else if name != LOCK {
             return;
@@ -438,7 +438,7 @@ fn move_entries(from: &Path, own: &Path) {
 }
 
 fn files(dir: &Path, uid: u64) -> (PathBuf, PathBuf) {
-    (dir.join(format!("{uid}.designcraft")), dir.join(format!("{uid}.json")))
+    (dir.join(format!("{uid}.free-design")), dir.join(format!("{uid}.json")))
 }
 
 /// Remove a document's recovery entry (it was saved or closed). In a folder that is not this
@@ -637,7 +637,7 @@ fn publish_recovery_file(path: &Path, bytes: &[u8], replace: bool) -> Result<()>
     };
     validate_recovery_dir(dir)?;
     let mut tmp = tempfile::Builder::new()
-        .prefix(".designcraft-recovery-")
+        .prefix(".free-design-recovery-")
         .suffix(".tmp")
         .tempfile_in(dir)
         .map_err(|e| EngineError::Other(format!("{}: {e}", path.display())))?;
@@ -726,7 +726,7 @@ fn occupied_uids(dir: &Path) -> Result<std::collections::HashSet<u64>> {
     for entry in entries {
         let entry = entry.map_err(|e| EngineError::Other(format!("{}: {e}", dir.display())))?;
         let path = entry.path();
-        if matches!(path.extension().and_then(std::ffi::OsStr::to_str), Some("json" | "designcraft"))
+        if matches!(path.extension().and_then(std::ffi::OsStr::to_str), Some("json" | "free-design"))
             && let Some(uid) = path.file_stem().and_then(std::ffi::OsStr::to_str).and_then(|s| s.parse().ok())
         {
             ids.insert(uid);
@@ -756,7 +756,7 @@ pub fn list(dir: &Path) -> Vec<(u64, Value)> {
     let Ok(rd) = std::fs::read_dir(dir) else { return out };
     for e in rd.flatten() {
         let p = e.path();
-        if p.extension().and_then(std::ffi::OsStr::to_str) != Some("designcraft") {
+        if p.extension().and_then(std::ffi::OsStr::to_str) != Some("free-design") {
             continue;
         }
         let Some(uid) = p.file_stem().and_then(std::ffi::OsStr::to_str).and_then(|s| s.parse::<u64>().ok()) else { continue };
@@ -871,7 +871,7 @@ mod file_tests {
         let dir = std::env::temp_dir().join(format!("dc-recovery-corrupt-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("7.designcraft"), b"not a document").unwrap();
+        std::fs::write(dir.join("7.free-design"), b"not a document").unwrap();
         std::fs::write(dir.join("7.json"), b"[1, 2]").unwrap();
         let mut s = Session::new();
         s.recovery_dir = Some(dir.clone());
@@ -884,7 +884,7 @@ mod file_tests {
     fn revert_and_save_a_copy() {
         let dir = std::env::temp_dir().join(format!("dc-revert-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let (a, copy) = (dir.join("a.designcraft"), dir.join("copy.designcraft"));
+        let (a, copy) = (dir.join("a.free-design"), dir.join("copy.free-design"));
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
         assert!(s.execute("file.revert", &json!({})).is_err(), "never saved");

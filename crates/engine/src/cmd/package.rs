@@ -130,7 +130,7 @@ impl OutputRoot {
         let parent = path.parent().ok_or_else(|| path_error(path, "output file has no parent directory"))?;
         self.validate_directory(parent)?;
         let mut builder = tempfile::Builder::new();
-        builder.prefix(".designcraft-package-").suffix(".tmp");
+        builder.prefix(".free-design-package-").suffix(".tmp");
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -325,7 +325,7 @@ fn write_links(d: &Document, root: &OutputRoot, dir: &Path, only: Option<&[Asset
 /// report adds after the font's name (nothing when copied).
 fn copy_font(root: &OutputRoot, face: &FontFace, dir: &Path, copied: &mut Vec<PathBuf>, taken: &mut Vec<String>, files: &mut Vec<PathBuf>) -> String {
     let from = match &face.source {
-        FontSource::Bundled => return " — included with DesignCraft".into(),
+        FontSource::Bundled => return " — included with Freehold Design".into(),
         FontSource::Memory => return " — not copied: no font file".into(),
         FontSource::Installed(p) | FontSource::Document(p) => p,
     };
@@ -410,7 +410,7 @@ fn package(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.doc()?.doc.clone();
     let links_dir = root.child(LINKS_FOLDER)?;
     let (packed, mut files) = write_links(&d, &root, &links_dir, None, Some(LINKS_FOLDER))?;
-    let doc_path = package_output_path(&dir, &title, "designcraft")?;
+    let doc_path = package_output_path(&dir, &title, "free-design")?;
     root.write(&doc_path, &super::to_bytes(&packed)?)?;
     files.insert(0, doc_path);
     // The font files, and what the report says about each font.
@@ -449,7 +449,7 @@ fn package(s: &mut Session, p: &Value) -> Result<Value> {
         root.write(&path, &designcraft_idml::export_idml_with(&packed, &opts))?;
         files.push(path);
         if super::interchange::has_applicable_pdf_layer_overrides(&packed) {
-            idml_layer_note = "\nPlaced PDF layers\nThe IDML copy links the placed PDFs, so it shows their file defaults. The DesignCraft document keeps each placement's Object Layer Options choice.\n";
+            idml_layer_note = "\nPlaced PDF layers\nThe IDML copy links the placed PDFs, so it shows their file defaults. The Freehold Design document keeps each placement's Object Layer Options choice.\n";
         }
     }
     let mut warnings = Vec::new();

@@ -21,7 +21,7 @@ fn save_bytes(d: &Document, preview: Option<&[u8]>) -> Result<Vec<u8>> {
 pub fn with_document_extension(path: &str) -> String {
     let p = std::path::Path::new(path);
     let ext = p.extension().and_then(std::ffi::OsStr::to_str);
-    if p.file_name().is_none() || ext.is_some_and(|e| e.eq_ignore_ascii_case(designcraft_format::EXTENSION)) {
+    if p.file_name().is_none() || ext.is_some_and(|e| e.eq_ignore_ascii_case(designcraft_format::EXTENSION) || e.eq_ignore_ascii_case(designcraft_format::OLD_EXTENSION)) {
         return path.to_string();
     }
     format!("{path}.{}", designcraft_format::EXTENSION)
@@ -32,7 +32,7 @@ pub fn with_document_extension(path: &str) -> String {
 /// that kept it would name the file `Brochure.designcraft.designcraft`. A bare `.designcraft` stays.
 pub(super) fn without_native_extension(name: &str) -> &str {
     match name.rsplit_once('.') {
-        Some((stem, ext)) if !stem.is_empty() && ext.eq_ignore_ascii_case(designcraft_format::EXTENSION) => stem,
+        Some((stem, ext)) if !stem.is_empty() && (ext.eq_ignore_ascii_case(designcraft_format::EXTENSION) || ext.eq_ignore_ascii_case(designcraft_format::OLD_EXTENSION)) => stem,
         _ => name,
     }
 }
@@ -46,6 +46,26 @@ pub fn is_document(bytes: &[u8]) -> bool {
 
 /// How much of a file [`is_document`] needs to recognise a package by its `mimetype` entry.
 pub const DOCUMENT_SNIFF_BYTES: u64 = 64 << 10;
+
+/// Where a save writes a file opened from `path` (Freehold): the same name under the new extension when
+/// `path` has one of the old app's (a document's, a book's or a library's) and that name is free, else
+/// `path` itself. The old file is never written.
+pub fn save_path_for(path: &str) -> String {
+    let p = std::path::Path::new(path);
+    let Some(ext) = p.extension().and_then(std::ffi::OsStr::to_str) else { return path.to_string() };
+    let renamed = [
+        (designcraft_format::OLD_EXTENSION, designcraft_format::EXTENSION),
+        (designcraft_format::OLD_BOOK_EXTENSION, designcraft_format::BOOK_EXTENSION),
+        (designcraft_format::OLD_LIBRARY_EXTENSION, designcraft_format::LIBRARY_EXTENSION),
+    ]
+    .iter()
+    .find(|(old, _)| ext.eq_ignore_ascii_case(old))
+    .map(|(_, new)| p.with_extension(new));
+    match renamed {
+        Some(new) if !crate::io::exists(&new) => new.to_string_lossy().into_owned(),
+        _ => path.to_string(),
+    }
+}
 
 /// The longer side of the first-page picture saved in the file, in pixels.
 pub(super) const PREVIEW_PX: f64 = 320.0;
@@ -121,10 +141,10 @@ mod extension_tests {
 
     #[test]
     fn the_document_extension_is_added_when_missing_or_different() {
-        assert_eq!(with_document_extension("/a/Brochure"), "/a/Brochure.designcraft");
-        assert_eq!(with_document_extension("/a/Brochure.idml"), "/a/Brochure.idml.designcraft");
-        assert_eq!(with_document_extension("/a/v1.2 Brochure"), "/a/v1.2 Brochure.designcraft");
-        assert_eq!(with_document_extension("/a/Brochure.DesignCraft"), "/a/Brochure.DesignCraft");
+        assert_eq!(with_document_extension("/a/Brochure"), "/a/Brochure.free-design");
+        assert_eq!(with_document_extension("/a/Brochure.idml"), "/a/Brochure.idml.free-design");
+        assert_eq!(with_document_extension("/a/v1.2 Brochure"), "/a/v1.2 Brochure.free-design");
+        assert_eq!(with_document_extension("/a/Brochure.FREE-DESIGN"), "/a/Brochure.FREE-DESIGN");
         assert_eq!(with_document_extension("/a/.."), "/a/..");
     }
 
@@ -137,13 +157,13 @@ mod extension_tests {
         s.execute("file.new", &json!({})).unwrap();
 
         let bare = dir.join("Brochure");
-        let written = dir.join("Brochure.designcraft");
+        let written = dir.join("Brochure.free-design");
         let r = s.execute("file.saveAs", &json!({"path": bare.to_string_lossy()})).unwrap();
         assert_eq!(r["path"], json!(written.to_string_lossy()), "{r}");
         assert!(written.is_file() && !bare.exists());
         assert_eq!(s.doc().unwrap().path.as_deref(), written.to_str());
         let r = s.execute("file.saveACopy", &json!({"path": dir.join("Copy").to_string_lossy()})).unwrap();
-        assert_eq!(r["path"], json!(dir.join("Copy.designcraft").to_string_lossy()), "{r}");
+        assert_eq!(r["path"], json!(dir.join("Copy.free-design").to_string_lossy()), "{r}");
 
         // A native file without the extension opens, and Save writes back to that same file.
         std::fs::rename(&written, &bare).unwrap();
@@ -169,7 +189,7 @@ mod extension_tests {
         std::fs::write(&notes, b"plain text").unwrap();
         assert!(!is_document(b"plain text"));
         let e = t.execute("file.open", &json!({"path": notes.to_string_lossy()})).unwrap_err();
-        assert!(e.to_string().contains("not a DesignCraft or IDML file"), "{e}");
+        assert!(e.to_string().contains("not a Freehold Design or IDML file"), "{e}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

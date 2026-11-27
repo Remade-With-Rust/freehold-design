@@ -9,11 +9,11 @@ publish = false
 workspace = true
 
 [[bin]]
-name = "designcraft-cli"
+name = "freehold-design-cli"
 path = "src/main.rs"
 
 [dependencies]
-rusty_alloc-api = { workspace = true }
+rusty_alloc-api = { workspace = true, features = ["secure"] }
 designcraft-engine = { workspace = true }
 designcraft-render = { workspace = true }
 designcraft-doc = { workspace = true }

@@ -33,7 +33,7 @@ pub(super) fn file_place(s: &mut Session, p: &Value) -> Result<Value> {
     }
     // A page of another layout (IDML or DesignCraft): its objects, as one group.
     let lname = name.to_lowercase();
-    if lname.ends_with(".idml") || lname.ends_with(".designcraft") {
+    if lname.ends_with(".idml") || lname.ends_with(".free-design") || lname.ends_with(".designcraft") {
         return place_layout_page(s, p, &name, &bytes);
     }
     // Keep the EPS source for link comparison; rendering uses its preview at the bounding box size.

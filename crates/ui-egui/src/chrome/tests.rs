@@ -34,7 +34,7 @@ const FIRST_CONTROL: &str = "Rotate 90° Counterclockwise";
 #[test]
 fn recent_files_are_looked_up_on_disk_every_few_seconds() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("a.designcraft");
+    let path = dir.path().join("a.free-design");
     std::fs::write(&path, b"x").unwrap();
     let path = path.to_string_lossy().to_string();
     let ctx = egui::Context::default();

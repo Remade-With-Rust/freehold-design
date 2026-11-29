@@ -76,14 +76,14 @@ impl Dictionary {
             raw.push(b'\n');
             prev = h;
         }
-        miniz_oxide::deflate::compress_to_vec(&raw, 10)
+        deflate(&raw)
     }
 
     /// Deserialize data written by [`Dictionary::to_bytes`]. At most [`MAX_INFLATED_BYTES`] are
     /// inflated: a few compressed bytes can stand for gigabytes.
     pub fn from_bytes(data: &[u8]) -> Result<Dictionary, String> {
-        let raw = miniz_oxide::inflate::decompress_to_vec_with_limit(data, MAX_INFLATED_BYTES)
-            .map_err(|e| format!("hyphenation dictionary: inflate failed (or over {} MB): {e:?}", MAX_INFLATED_BYTES >> 20))?;
+        let raw = inflate(data)
+            .map_err(|e| format!("hyphenation dictionary: inflate failed (or over {} MB): {e}", MAX_INFLATED_BYTES >> 20))?;
         let body = raw.strip_prefix(MAGIC).ok_or("hyphenation dictionary: bad header")?;
         let mut d = Dictionary { words: String::with_capacity(body.len()), offs: vec![0], masks: Vec::new() };
         let mut cur: Vec<u8> = Vec::new();
@@ -137,6 +137,28 @@ pub fn parse_hyphenated(s: &str) -> (String, u64) {
     (w, m)
 }
 
+/// `raw` as a raw deflate stream (no zlib header), at the best compression.
+fn deflate(raw: &[u8]) -> Vec<u8> {
+    use std::io::Write;
+    let mut e = flate2::write::DeflateEncoder::new(Vec::with_capacity(raw.len() / 2), flate2::Compression::best());
+    // Writing into a Vec doesn't fail.
+    match e.write_all(raw) {
+        Ok(()) => e.finish().unwrap_or_default(),
+        Err(_) => Vec::new(),
+    }
+}
+
+/// A raw deflate stream inflated, refused once it passes [`MAX_INFLATED_BYTES`].
+fn inflate(data: &[u8]) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let mut raw = Vec::new();
+    flate2::read::DeflateDecoder::new(data).take(MAX_INFLATED_BYTES as u64 + 1).read_to_end(&mut raw).map_err(|e| e.to_string())?;
+    if raw.len() > MAX_INFLATED_BYTES {
+        return Err("over the limit".into());
+    }
+    Ok(raw)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -158,7 +180,7 @@ mod tests {
     fn an_inflation_bomb_is_refused() {
         let mut raw = MAGIC.to_vec();
         raw.resize(MAX_INFLATED_BYTES + 1, b'a');
-        let bomb = miniz_oxide::deflate::compress_to_vec(&raw, 10);
+        let bomb = deflate(&raw);
         assert!(bomb.len() < 1 << 20, "{}", bomb.len());
         let e = Dictionary::from_bytes(&bomb).err().unwrap_or_default();
         assert!(e.contains("inflate failed"), "{e}");

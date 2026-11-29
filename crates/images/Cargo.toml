@@ -21,7 +21,7 @@ usvg = { workspace = true }
 rusty_svgtree = { workspace = true }
 skrifa = { workspace = true }
 quick-xml = { workspace = true }
-flate2 = "1"
+flate2 = { workspace = true }
 log = { workspace = true }
 craft-cms = { workspace = true }
 

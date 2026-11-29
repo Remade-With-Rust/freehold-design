@@ -99,6 +99,8 @@ flo_curves = "0.8"
 qrcodegen = "1.8"
 quick-xml = "0.41"
 zip = { version = "3", default-features = false, features = ["deflate"] }
+# zlib-rs as flate2's backend, patched below to rusty_zlib (Remade With Rust) for the whole graph.
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 # INDD/INDT → IDML conversion for File › Open: storytold/indd-utils, pinned by rev as every other
 # git dependency here is. It parses untrusted INDD files, and `branch = "main"` meant any
 # `cargo update` -- Dependabot runs them -- pulled whatever was on that branch into the parser
@@ -164,6 +166,10 @@ debug = 0
 
 # Opt-in cancelable macOS termination on the pinned winit 0.30 line.
 [patch.crates-io]
+# Remade With Rust: rusty_zlib in place of zlib-rs (flate2's backend) and the rusty_zlib crate
+# rusty_png uses, one copy for the whole graph (a standing exception to the no-shim-patch rule).
+zlib-rs = { git = "https://github.com/Remade-With-Rust/rusty_zlib", tag = "v0.1.4" }
+rusty_zlib = { git = "https://github.com/Remade-With-Rust/rusty_zlib", tag = "v0.1.4" }
 # Remade With Rust: serde_json fork with byte-identical output, for the whole dependency graph.
 serde_json = { git = "https://github.com/Remade-With-Rust/rusty_json_turbo", rev = "fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34" }
 # vello_cpu 0.2.0 with the multithreaded flush blocking instead of busy-waiting; see

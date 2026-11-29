@@ -20,7 +20,8 @@ designcraft-fonts = { workspace = true }
 log = { workspace = true }
 regex = { workspace = true }
 fancy-regex = { workspace = true }
-miniz_oxide = "0.8"
+# Raw deflate for the hyphenation dictionary, through flate2 on rusty_zlib (the workspace patch).
+flate2 = { workspace = true }
 hypher = { version = "0.1.8", default-features = false, features = ["alloc", "dutch", "french", "german", "greek", "italian", "portuguese", "spanish", "norwegian", "danish"] }
 
 [dev-dependencies]

@@ -14,6 +14,9 @@ path = "src/main.rs"
 
 [dependencies]
 rusty_alloc-api = { workspace = true }
+# rusty_zlib's dense level table for the program's own deflate writes (saved files, PDF and PNG
+# export): smaller output at the same levels. Programs only; the libraries keep the default table.
+zlib-rs = { version = "0.6", default-features = false, features = ["dense-levels"] }
 designcraft-engine = { workspace = true }
 designcraft-render = { workspace = true }
 designcraft-doc = { workspace = true }

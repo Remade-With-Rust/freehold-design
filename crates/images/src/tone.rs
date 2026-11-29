@@ -70,12 +70,15 @@ mod tests {
             assert_eq!(ct, ExtendedColorType::Rgba8);
             return crate::picture::encode_gif_rgba8(w, h, px).unwrap();
         }
+        if f == image::ImageFormat::Jpeg {
+            assert_eq!(ct, ExtendedColorType::L8);
+            return crate::picture::encode_jpeg_luma8(w, h, px, 75).unwrap();
+        }
         let mut b = Vec::new();
         let c = std::io::Cursor::new(&mut b);
         match f {
             image::ImageFormat::Png => crate::picture::write_png(c, w, h, ct, px).unwrap(),
             image::ImageFormat::Tiff => image::codecs::tiff::TiffEncoder::new(c).write_image(px, w, h, ct).unwrap(),
-            image::ImageFormat::Jpeg => image::codecs::jpeg::JpegEncoder::new(c).write_image(px, w, h, ct).unwrap(),
             f => panic!("no encoder for {f:?} here"),
         }
         b

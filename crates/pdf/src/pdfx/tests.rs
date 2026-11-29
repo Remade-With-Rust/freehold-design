@@ -356,7 +356,7 @@ fn rgb_rasters() -> Vec<(&'static str, Vec<u8>)> {
         f(&mut b);
         b
     };
-    let jpeg = encode(&|b| image::codecs::jpeg::JpegEncoder::new(b).write_image(&px([0, 0, 255]), 4, 2, ExtendedColorType::Rgb8).unwrap());
+    let jpeg = designcraft_images::picture::encode_jpeg_rgb8(4, 2, &px([0, 0, 255]), 75).unwrap();
     let gif = designcraft_images::picture::encode_gif_rgba8(4, 2, &[0u8, 255, 0, 255].repeat(8)).unwrap();
     let webp = designcraft_images::picture::encode_webp(4, 2, ExtendedColorType::Rgb8, &px([255, 255, 0])).unwrap();
     let tiff = encode(&|b| {

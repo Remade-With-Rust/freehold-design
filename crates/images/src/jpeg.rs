@@ -39,13 +39,9 @@ pub(crate) fn decode_cmyk(bytes: &[u8]) -> Option<(CmykRaster, Option<Vec<u8>>)>
             d.set_color_transform(ColorTransform::CMYK);
         }
         d.set_max_decoding_buffer_size(MAX_BYTES);
+        // Damaged data is recovered (not strict), as libjpeg-turbo recovers it, so a damaged CMYK
+        // JPEG keeps its inks; what was repaired is in `d.warnings()`.
         let px = d.decode()?;
-        // rusty_jpeg 0.4.9 and later recover damaged data; a repair 0.4.7 didn't make (a bad
-        // Huffman code and the rest) isn't decoded here, as 0.4.7 refused it: the file goes on to
-        // `picture`, which decides as before.
-        if d.warnings().iter().any(|w| !crate::picture::jpeg_repair_kept(w)) {
-            return Err(rusty_jpeg::decode::Error::Format("damaged JPEG data".into()));
-        }
         Ok((px, d.icc_profile()))
     };
     let (mut px, icc) = match run(bytes) {

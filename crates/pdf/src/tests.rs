@@ -457,8 +457,8 @@ fn raster(fmt: image::ImageFormat, alpha: bool) -> Vec<u8> {
     encode_as(&img, fmt)
 }
 
-/// `img` encoded as `fmt`: PNG, GIF and WebP with the house codecs (designcraft_images::picture),
-/// as the app writes them; anything else with `image`.
+/// `img` encoded as `fmt`: PNG, GIF, WebP and JPEG with the house codecs
+/// (designcraft_images::picture), as the app writes them; anything else with `image`.
 fn encode_as(img: &image::DynamicImage, fmt: image::ImageFormat) -> Vec<u8> {
     use designcraft_images::picture;
     let rgba = || img.to_rgba8();
@@ -466,6 +466,10 @@ fn encode_as(img: &image::DynamicImage, fmt: image::ImageFormat) -> Vec<u8> {
         image::ImageFormat::Png => picture::encode_png(img).unwrap(),
         image::ImageFormat::Gif => picture::encode_gif_rgba8(img.width(), img.height(), rgba().as_raw()).unwrap(),
         image::ImageFormat::WebP => picture::encode_webp(img.width(), img.height(), image::ExtendedColorType::Rgba8, rgba().as_raw()).unwrap(),
+        image::ImageFormat::Jpeg => {
+            let rgb = img.to_rgb8();
+            picture::encode_jpeg_rgb8(rgb.width(), rgb.height(), rgb.as_raw(), 75).unwrap()
+        }
         _ => {
             let mut b = std::io::Cursor::new(Vec::new());
             img.write_to(&mut b, fmt).unwrap();

@@ -85,8 +85,13 @@ rusty_gif = "0.1.3"
 rusty_webp = "0.2.3"
 # CMYK TIFF samples for PDF export (`image` decodes them to RGB); the version `image` uses.
 tiff = "0.11"
-# SVG (same usvg as krilla-svg).
-resvg = { version = "0.47", default-features = false, features = ["text"] }
+# SVG: usvg parses and lays out (the same usvg krilla-svg draws into PDFs, so the screen and the PDF
+# agree); the screen's raster is drawn by the Remade With Rust rasteriser, rusty_svgtree on
+# rusty_raster, from usvg's tree written out with text as outlines, in place of resvg and tiny-skia.
+# Embedded PNG/JPEG/GIF/WebP through the house codecs (`raster-images`); no svgz (usvg writes plain
+# SVG) and no `fonts` (no text is left to set). resvg stays in the build only through krilla-svg.
+usvg = { version = "0.47", default-features = false, features = ["text"] }
+rusty_svgtree = { version = "0.3.1", default-features = false, features = ["raster-images"] }
 krilla-svg = "=0.8.1"
 # Boolean operations on Bézier paths (Pathfinder).
 flo_curves = "0.8"

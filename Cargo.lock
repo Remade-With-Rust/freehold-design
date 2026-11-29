@@ -737,6 +737,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "37b2a672a2cb129a2e41c10b1224bb368f9f37a2b16b612598138befd7b37eb5"
 
 [[package]]
+name = "castaway"
+version = "0.2.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dec551ab6e7578819132c713a93c022a05d60159dc86e7a7050223577484c55a"
+dependencies = [
+ "rustversion",
+]
+
+[[package]]
 name = "cc"
 version = "1.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -889,6 +898,19 @@ checksum = "4356eba6976435498d05a311ee9fc486da3bc81c200d3f0d7dd9703b41913f92"
 dependencies = [
  "bytes",
  "memchr",
+]
+
+[[package]]
+name = "compact_str"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "79fcda08c33bb58b97008b2cdada6622500e949e060f5913361763121abd2416"
+dependencies = [
+ "castaway",
+ "cfg-if",
+ "itoa",
+ "static_assertions",
+ "zmij",
 ]
 
 [[package]]
@@ -1509,13 +1531,14 @@ dependencies = [
  "image",
  "log",
  "quick-xml 0.41.0",
- "resvg",
  "rusty_gif",
  "rusty_jpeg",
  "rusty_png",
+ "rusty_svgtree",
  "rusty_webp",
  "skrifa 0.47.0",
  "tiff",
+ "usvg",
 ]
 
 [[package]]
@@ -5255,6 +5278,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "rusty_raster"
+version = "0.1.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "91584fd71bd9949d37753503070f9114f17e243793d7a5b86115c6ac48dd6a97"
+dependencies = [
+ "rusty_png",
+]
+
+[[package]]
+name = "rusty_svgtree"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1cf2c1800fffad196bf259ba765bbbb4db7501f8a308857b6aa0a317e6e07f58"
+dependencies = [
+ "rusty_gif",
+ "rusty_jpeg",
+ "rusty_png",
+ "rusty_raster",
+ "rusty_webp",
+ "rusty_xml",
+]
+
+[[package]]
 name = "rusty_webp"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5262,6 +5308,106 @@ checksum = "4e9fec8eaf3c6e6235ea387300dececc3d48ebff4ce1007c9077fd0f10828c26"
 dependencies = [
  "byteorder-lite",
  "quick-error 2.0.1",
+]
+
+[[package]]
+name = "rusty_xml"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d16d1060057777b899f52a0b6ae53419f6d88676f70724acd524bf513c7dcc9a"
+dependencies = [
+ "rusty_xml-html",
+ "rusty_xml-parser",
+ "rusty_xml-reader",
+ "rusty_xml-sax",
+ "rusty_xml-tree",
+ "rusty_xml-valid",
+ "rusty_xml-writer",
+ "rusty_xml-xpath",
+]
+
+[[package]]
+name = "rusty_xml-core"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c8f4b1bc023ae6424a89c2b36112221f573b4dd60aedd52d281a70f48e2db688"
+dependencies = [
+ "rusty_xml-tree",
+]
+
+[[package]]
+name = "rusty_xml-html"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9c31553f6cd6d06eb3d8c1731685f6fe71836878a5383f6c526ab6158d9e38c2"
+dependencies = [
+ "rusty_xml-core",
+ "rusty_xml-tree",
+]
+
+[[package]]
+name = "rusty_xml-parser"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9e2e284c4ce9d57fd36d7e9dc133d09800f58ec52feaef6996ea43d618c23329"
+dependencies = [
+ "rusty_xml-core",
+ "rusty_xml-sax",
+ "rusty_xml-tree",
+]
+
+[[package]]
+name = "rusty_xml-reader"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d930191c1946cc0f8684fb42d0b3535aaa43bc05d9267670e8e0d88cedb55c38"
+dependencies = [
+ "rusty_xml-parser",
+ "rusty_xml-tree",
+]
+
+[[package]]
+name = "rusty_xml-sax"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "98e37e7e19d7b717b55cf488bfdc693950ad5abf8e384feb9284f0e85e926ae8"
+
+[[package]]
+name = "rusty_xml-tree"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "39d6eaa3eaeda15cc7e81736dda9d82dd9d28c5f1591eb9b3a1f2373a3fcde11"
+dependencies = [
+ "compact_str",
+]
+
+[[package]]
+name = "rusty_xml-valid"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0d70dfc93fd6c03ee2632ab56257b88c7df6cc08c84855803fac86f33ef079d7"
+dependencies = [
+ "rusty_xml-parser",
+ "rusty_xml-tree",
+ "rusty_xml-xpath",
+]
+
+[[package]]
+name = "rusty_xml-writer"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0904dbba4dc6d8ca3f44c5e7f882cc0d65cf73fb24906a0ef498ba573fd7ef5f"
+dependencies = [
+ "rusty_xml-tree",
+]
+
+[[package]]
+name = "rusty_xml-xpath"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0eda16cc89ada4ff0fa4035ac17127ecd41bdca27ff3e2a01940a1e21c50aee2"
+dependencies = [
+ "rusty_xml-tree",
 ]
 
 [[package]]

@@ -1,12 +1,12 @@
 //! Placed graphics: format sniffing, sizes and decoding for the renderer and PDF export.
 //! Rasters go through [`picture`] (PNG, GIF and WebP on the Remade With Rust codecs; JPEG, TIFF
 //! and BMP through `image`) or [`psd`] (Photoshop's merged composite); SVG is parsed with usvg (text set in the bundled fonts, then the shared ones) and
-//! rasterised with resvg for the screen — PDF export draws the same tree as vectors.
+//! rasterised for the screen with rusty_svgtree (see [`render_svg`]) — PDF export draws the same tree as vectors.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 use std::sync::{Arc, OnceLock};
 
-pub use resvg::usvg;
+pub use usvg;
 
 pub mod colour;
 mod eps;
@@ -658,13 +658,26 @@ pub fn decode_cmyk_tiff(bytes: &[u8]) -> Option<CmykRaster> {
 }
 
 /// An SVG rasterised so its longer side is `max_side` pixels: premultiplied RGBA8.
+///
+/// The picture is usvg's tree, laid out with DesignCraft's fonts exactly as PDF export draws it
+/// (krilla-svg takes the same tree), so the screen and the PDF agree on size, fonts and layout. It is
+/// written back out with its text as outlines (usvg's writer) and drawn by the Remade With Rust
+/// rasteriser (rusty_svgtree on rusty_raster) in place of resvg on tiny-skia.
 pub fn render_svg(bytes: &[u8], max_side: u32) -> Option<(Vec<u8>, u32, u32)> {
     let tree = svg_tree(bytes)?;
     let s = tree.size();
     let k = max_side as f32 / s.width().max(s.height()).max(1e-3);
     let (w, h) = ((s.width() * k).round().max(1.0) as u32, (s.height() * k).round().max(1.0) as u32);
-    let mut pm = resvg::tiny_skia::Pixmap::new(w, h)?;
-    resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(k, k), &mut pm.as_mut());
+    let flat = tree.to_string(&usvg::WriteOptions::default());
+    let opts = rusty_svgtree::Options {
+        // usvg has already parsed this within DesignCraft's limits; the written tree has `use`
+        // expanded, so it can hold more elements than the file did, and resvg drew them all.
+        max_nodes: usize::MAX,
+        ..Default::default()
+    };
+    let drawn = rusty_svgtree::Tree::from_data(flat.as_bytes(), &opts).ok()?;
+    let mut pm = rusty_svgtree::rusty_raster::Pixmap::new(w, h)?;
+    rusty_svgtree::render(&drawn, rusty_svgtree::rusty_raster::Transform::from_scale(k, k), &mut pm.as_mut());
     Some((pm.take(), w, h))
 }
 

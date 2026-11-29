@@ -17,7 +17,8 @@ rusty_jpeg = { workspace = true }
 rusty_gif = { workspace = true }
 rusty_webp = { workspace = true }
 tiff = { workspace = true }
-resvg = { workspace = true }
+usvg = { workspace = true }
+rusty_svgtree = { workspace = true }
 skrifa = { workspace = true }
 quick-xml = { workspace = true }
 flate2 = "1"

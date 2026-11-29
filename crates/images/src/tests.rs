@@ -163,6 +163,22 @@ fn svg_images_come_only_from_data_urls() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A PNG inside an SVG is drawn on screen, as resvg drew it: usvg's writer carries it to
+/// rusty_svgtree, which decodes it with the house codecs (`raster-images`).
+#[test]
+fn svg_embedded_png_is_drawn() {
+    let png = picture::encode_png_rgba8(2, 2, &[0, 160, 0, 255].repeat(4)).unwrap();
+    let encoded: String = png.iter().map(|b| format!("%{b:02X}")).collect();
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="10" height="10" fill="red"/><image x="10" width="10" height="10" preserveAspectRatio="none" href="data:image/png,{encoded}"/></svg>"#
+    );
+    let (px, w, h) = render_svg(svg.as_bytes(), 20).unwrap();
+    assert_eq!((w, h), (20, 10));
+    let at = |x: usize, y: usize| px[(y * w as usize + x) * 4..][..4].to_vec();
+    assert_eq!(at(5, 5), [255, 0, 0, 255]);
+    assert_eq!(at(15, 5), [0, 160, 0, 255], "the embedded PNG is drawn");
+}
+
 /// The family of the font that sets each text glyph of `svg`, and the glyph's id.
 fn glyph_families(svg: &str) -> Vec<(String, u16)> {
     fn walk(g: &usvg::Group, tree: &usvg::Tree, out: &mut Vec<(String, u16)>) {

@@ -425,6 +425,48 @@ fn cmyk_tiff_keeps_its_inks() {
     }
 }
 
+/// An arithmetic-coded JPEG opens in DesignCraft and drew on screen, but was left out of PDFs:
+/// export passed its bytes to krilla, which reads only Huffman-coded DCT frames. It now goes in
+/// decoded and losslessly compressed (Flate, never DCTDecode or a re-encode), with the pixels the
+/// screen shows; a baseline JPEG still goes through as DCTDecode.
+#[test]
+fn an_arithmetic_coded_jpeg_goes_into_the_pdf_losslessly() {
+    use hayro_syntax::object::Name;
+    let rgb: Vec<u8> = (0..32u32).flat_map(|y| (0..48u32).flat_map(move |x| [(x * 5) as u8, (y * 7) as u8, ((x + y) * 3) as u8])).collect();
+    let baseline = designcraft_images::picture::encode_jpeg_rgb8(48, 32, &rgb, 90).unwrap();
+    let mut arith = baseline.clone();
+    let sof = arith.windows(2).position(|w| w == [0xFF, 0xC0]).unwrap();
+    arith[sof + 1] = 0xC9;
+    let shown: Vec<u8> = designcraft_images::decode_rgba(&arith).expect("it opens").pixels().flat_map(|p| [p[0], p[1], p[2]]).collect();
+    let filters = |bytes: &[u8]| -> Vec<(String, Vec<u8>)> {
+        let pdf = hayro_syntax::Pdf::new(bytes.to_vec()).expect("parse");
+        pdf.objects()
+            .into_iter()
+            .filter_map(|o| o.into_stream())
+            .filter(|s| s.dict().get::<Name>("Subtype").is_some_and(|n| n.as_str() == "Image"))
+            .map(|s| {
+                let f = s.dict().get::<Name>("Filter").map_or("none".to_string(), |n| n.as_str().to_string());
+                let px = if f == "DCTDecode" { Vec::new() } else { s.decoded().expect("decode").into_owned() };
+                (f, px)
+            })
+            .collect()
+    };
+    for standard in [Standard::None, Standard::PdfX4] {
+        for compress_images in [false, true] {
+            let mut d = doc_with_text("x");
+            place(&mut d, arith.clone(), (48, 32));
+            let opts = PdfOptions { standard, compress_images, ..Default::default() };
+            let r = export_pdf_with_report(&d, &Cache::new(), &opts).unwrap();
+            assert!(r.warnings.is_empty(), "{standard:?} {compress_images}: {:?}", r.warnings);
+            assert_eq!(filters(&r.bytes), vec![("FlateDecode".to_string(), shown.clone())], "{standard:?} {compress_images}");
+            let mut d = doc_with_text("x");
+            place(&mut d, baseline.clone(), (48, 32));
+            let r = export_pdf_with_report(&d, &Cache::new(), &opts).unwrap();
+            assert_eq!(filters(&r.bytes), vec![("DCTDecode".to_string(), Vec::new())], "{standard:?} {compress_images}");
+        }
+    }
+}
+
 /// A placed greyscale TIFF went into PDFs as DeviceRGB, unlike a greyscale PNG or JPEG (#1426):
 /// a page holding only a black-and-white scan declared colour.
 #[test]

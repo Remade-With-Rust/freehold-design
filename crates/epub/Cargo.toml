@@ -11,5 +11,7 @@ workspace = true
 [dependencies]
 designcraft-doc = { workspace = true }
 designcraft-color = { workspace = true }
+# Arithmetic-coded and lossless JPEGs go into EPUB and HTML as PNG (readers can't show them).
+designcraft-images = { workspace = true }
 zip = { workspace = true }
 chrono = { workspace = true }

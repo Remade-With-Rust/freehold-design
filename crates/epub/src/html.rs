@@ -112,7 +112,7 @@ fn ext(mime: &str) -> &'static str {
 pub(crate) struct Body<'a> {
     pub(crate) html: String,
     /// Images, video and sound by package name: (media type, bytes).
-    pub(crate) images: BTreeMap<String, (&'a str, &'a [u8])>,
+    pub(crate) images: BTreeMap<String, (&'a str, std::borrow::Cow<'a, [u8]>)>,
     /// Table of contents: (element id, label, level).
     pub(crate) toc: Vec<(String, String, u8)>,
     /// Asset names of the images written without alt text.

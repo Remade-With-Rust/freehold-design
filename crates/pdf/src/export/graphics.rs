@@ -92,7 +92,13 @@ impl Exporter<'_> {
         let mut warning = None;
         let mode = RasterMode::for_standard(self.opts.standard);
         let img = match fmt {
-            Some(image::ImageFormat::Jpeg) => jpeg(data.clone().into(), || embedded_icc(&data), mode),
+            Some(image::ImageFormat::Jpeg) if designcraft_images::picture::jpeg_passes_through(&data) => {
+                jpeg(data.clone().into(), || embedded_icc(&data), mode)
+            }
+            // An arithmetic-coded or lossless JPEG opens in DesignCraft, but its bytes can't go into
+            // a PDF as they are (krilla and most PDF readers read only Huffman-coded DCT frames):
+            // decoded and embedded losslessly (Flate), never re-encoded, `compress_images` or not.
+            Some(image::ImageFormat::Jpeg) => lossless(&data, fmt, mode),
             // A CMYK TIFF keeps its ink values (`image` decodes it to RGB, and 100% K would print
             // as four-colour black). PDF/A exports are RGB only.
             Some(image::ImageFormat::Tiff) if !self.rgb_only && designcraft_images::is_cmyk_tiff(&data) => match cmyk_tiff(&data, mode) {

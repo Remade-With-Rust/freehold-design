@@ -228,23 +228,31 @@ fn decode_webp(data: &[u8], limits: &Limits) -> Result<DynamicImage, String> {
     Ok(image)
 }
 
-/// The header of a JPEG decoded here, once `read_info` has succeeded: the layouts rusty_jpeg 0.4.7
-/// decoded, and no others. Arithmetic coding stays refused although 0.4.14 decodes it: PDF export
-/// passes a JPEG through to krilla, which can't read it, so such a picture would show on screen and
-/// be left out of the PDF. Samples wider than 8 bits stay where 0.4.7 left them: lossless grey is
-/// read (`Luma16`, unscaled, as before); 12-bit DCT, wide lossless colour and two-component lossless
-/// are refused, as before. rusty_jpeg 0.4.14 decodes those, but with two bytes a sample, which the
-/// 8-bit buffers here would misread.
+/// The header of a JPEG decoded here, once `read_info` has succeeded. Arithmetic coding is read
+/// (PDF export embeds such a picture decoded, see [`jpeg_passes_through`]). Samples wider than 8
+/// bits stay where rusty_jpeg 0.4.7 left them: lossless grey is read (`Luma16`, unscaled, as
+/// before); 12-bit DCT, wide lossless colour and two-component lossless are refused, as before.
+/// rusty_jpeg decodes those, but with two bytes a sample, which the 8-bit buffers here would misread.
 pub(crate) fn jpeg_takes(dec: &rusty_jpeg::decode::Decoder<&[u8]>) -> Result<rusty_jpeg::decode::ImageInfo, rusty_jpeg::decode::Error> {
     use rusty_jpeg::decode::{CodingProcess, Error, UnsupportedFeature};
     let frame = dec.frame_header().ok_or_else(|| Error::Format("JPEG header without a frame".into()))?;
-    if frame.arithmetic_coding {
-        return Err(Error::Unsupported(UnsupportedFeature::ArithmeticEntropyCoding));
-    }
     if frame.precision > 8 && (frame.coding_process != CodingProcess::Lossless || frame.components != 1) {
         return Err(Error::Unsupported(UnsupportedFeature::SamplePrecision(frame.precision)));
     }
     dec.info().ok_or(Error::Unsupported(UnsupportedFeature::ComponentCount(frame.components)))
+}
+
+/// Whether a JPEG's bytes can go into a PDF as they are (DCTDecode): an 8-bit baseline, extended
+/// or progressive frame with Huffman coding (SOF0, SOF1, SOF2), the JPEGs PDF readers and krilla
+/// (PDF export) read. An arithmetic-coded (SOF9 and up) or lossless (SOF3) one is not: PDF export
+/// decodes it and embeds the pixels losslessly instead. A JPEG whose header doesn't read goes
+/// through as before (the PDF reader conceals what it can).
+pub fn jpeg_passes_through(data: &[u8]) -> bool {
+    use rusty_jpeg::decode::CodingProcess;
+    let mut dec = rusty_jpeg::decode::Decoder::new(data);
+    // An error leaves no frame header, and the bytes go through.
+    let _ = dec.read_info();
+    !dec.frame_header().is_some_and(|f| f.arithmetic_coding || f.precision != 8 || f.coding_process == CodingProcess::Lossless)
 }
 
 /// A JPEG as `image` 0.25 returned it: grey stays grey, colour (YCbCr, RGB, CMYK, YCCK) is RGB.

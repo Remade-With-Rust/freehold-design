@@ -581,6 +581,13 @@ impl<'a> Exporter<'a> {
             return None;
         }
         let n = self.media.len() + 1;
+        // PowerPoint can't show an arithmetic-coded or lossless JPEG: it goes in as a lossless PNG
+        // of the picture DesignCraft shows.
+        if let Some(png) = designcraft_images::png_for_unportable_jpeg(data) {
+            let name = format!("image{n}.png");
+            self.media.push(Media { name: name.clone(), bytes: png });
+            return Some((name, None));
+        }
         let mime = designcraft_images::mime(data);
         let ext = match mime {
             "image/png" => Some("png"),

@@ -642,6 +642,63 @@ fn images_get_readable_names_and_no_file_name_alt() {
     assert!(z.by_name(&format!("OEBPS/images/anim-frame-1-{a}.gif")).is_ok());
 }
 
+/// An arithmetic-coded JPEG (it opens in DesignCraft; many EPUB readers and browsers can't show it)
+/// goes into the EPUB and the HTML page as a lossless PNG of the picture DesignCraft shows; a
+/// baseline JPEG still goes in as it is.
+#[test]
+fn an_arithmetic_coded_jpeg_goes_in_as_png() {
+    let rgb: Vec<u8> = (0..16u32).flat_map(|y| (0..24u32).flat_map(move |x| [(x * 10) as u8, (y * 15) as u8, 90])).collect();
+    let baseline = designcraft_images::picture::encode_jpeg_rgb8(24, 16, &rgb, 90).unwrap();
+    let mut arith = baseline.clone();
+    let sof = arith.windows(2).position(|w| w == [0xFF, 0xC0]).unwrap();
+    arith[sof + 1] = 0xC9;
+    let shown = designcraft_images::decode_rgba(&arith).unwrap();
+    let mut d = Document::new(&NewDocument::default());
+    let lid = d.default_layer();
+    let place = |d: &mut Document, name: &str, data: Vec<u8>, y: f64| {
+        let aid = AssetId(d.alloc());
+        d.assets.insert(
+            aid,
+            Arc::new(Asset { id: aid, name: name.into(), mime: "image/jpeg".into(), data: Arc::new(data), pixels: Some((24, 16)), ..Default::default() }),
+        );
+        let mut item = Item::new(ItemId(d.alloc()), lid, Shape::Rectangle, shapes::rectangle(Rect::new(36.0, y, 72.0, y + 36.0)));
+        item.alt_text = "x".into();
+        item.content = Content::Graphic(Graphic {
+            layer_options: None,
+            asset: aid,
+            size: (24.0, 16.0),
+            xf: Affine::IDENTITY,
+            auto_fit: Default::default(),
+            fit_align: 4,
+            crop: [0.0; 4],
+            clip: None,
+            wrap: Default::default(),
+            fill: Default::default(),
+        });
+        d.insert_item(SpreadRef::Doc(0), item, None).unwrap();
+        aid.0
+    };
+    let a = place(&mut d, "arith.jpg", arith.clone(), 36.0);
+    let b = place(&mut d, "base.jpg", baseline.clone(), 120.0);
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(export_epub(&d, &EpubOptions::default()).unwrap())).unwrap();
+    let mut x = String::new();
+    z.by_name("OEBPS/content.xhtml").unwrap().read_to_string(&mut x).unwrap();
+    assert!(x.contains(&format!("<img src=\"images/arith-{a}.png\"")), "{x}");
+    assert!(x.contains(&format!("<img src=\"images/base-{b}.jpg\"")), "{x}");
+    let mut opf = String::new();
+    z.by_name("OEBPS/content.opf").unwrap().read_to_string(&mut opf).unwrap();
+    assert!(opf.contains(&format!("href=\"images/arith-{a}.png\" media-type=\"image/png\"")), "{opf}");
+    let mut png = Vec::new();
+    z.by_name(&format!("OEBPS/images/arith-{a}.png")).unwrap().read_to_end(&mut png).unwrap();
+    let back = designcraft_images::decode_rgba(&png).unwrap();
+    assert_eq!(back.as_raw(), shown.as_raw(), "lossless: the picture DesignCraft shows");
+    let mut jpg = Vec::new();
+    z.by_name(&format!("OEBPS/images/base-{b}.jpg")).unwrap().read_to_end(&mut jpg).unwrap();
+    assert_eq!(jpg, baseline);
+    let html = export_html(&d, &HtmlOptions::default());
+    assert!(html.contains("data:image/png;base64,") && html.contains("data:image/jpeg;base64,"));
+}
+
 /// #775: the generic fallback follows the font, and embedded fonts are packaged and declared.
 #[test]
 fn generic_fallbacks_and_embedded_fonts() {

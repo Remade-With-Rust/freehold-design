@@ -297,3 +297,47 @@ fn fonts_whose_licence_forbids_outline_embedding_are_not_embedded() {
         }
     }
 }
+
+/// An arithmetic-coded JPEG (it opens in DesignCraft; PowerPoint can't show it) goes into the
+/// deck as a lossless PNG of the picture DesignCraft shows; a baseline JPEG goes in as it is.
+#[test]
+fn an_arithmetic_coded_jpeg_goes_in_as_png() {
+    let rgb: Vec<u8> = (0..16u32).flat_map(|y| (0..24u32).flat_map(move |x| [(x * 10) as u8, (y * 15) as u8, 90])).collect();
+    let baseline = designcraft_images::picture::encode_jpeg_rgb8(24, 16, &rgb, 90).unwrap();
+    let mut arith = baseline.clone();
+    let sof = arith.windows(2).position(|w| w == [0xFF, 0xC0]).unwrap();
+    arith[sof + 1] = 0xC9;
+    let shown = designcraft_images::decode_rgba(&arith).unwrap();
+    let mut d = Document::new(&NewDocument::default());
+    for (k, data) in [arith.clone(), baseline.clone()].into_iter().enumerate() {
+        let asset = AssetId(d.alloc());
+        d.assets.insert(
+            asset,
+            Arc::new(Asset { id: asset, name: "photo.jpg".into(), mime: "image/jpeg".into(), data: Arc::new(data), pixels: Some((24, 16)), ..Default::default() }),
+        );
+        let y = 100.0 + 100.0 * k as f64;
+        let id = rect_item(&mut d, Rect::new(100.0, y, 124.0, y + 16.0), Shape::Rectangle);
+        edit(&mut d, id, |it| {
+            it.fill = Fill::none();
+            it.content = Content::Graphic(Graphic {
+                layer_options: None,
+                asset,
+                size: (24.0, 16.0),
+                xf: Affine::translate((100.0, y)),
+                auto_fit: designcraft_doc::Fitting::None,
+                fit_align: 0,
+                crop: [0.0; 4],
+                clip: None,
+                wrap: Default::default(),
+                fill: Default::default(),
+            });
+        });
+    }
+    let mut z = export(&d, &PptxOptions::default());
+    let mut png = Vec::new();
+    z.by_name("ppt/media/image1.png").expect("the arithmetic JPEG as PNG").read_to_end(&mut png).unwrap();
+    assert_eq!(designcraft_images::decode_rgba(&png).unwrap().as_raw(), shown.as_raw(), "lossless");
+    let mut jpg = Vec::new();
+    z.by_name("ppt/media/image2.jpeg").expect("the baseline JPEG as it is").read_to_end(&mut jpg).unwrap();
+    assert_eq!(jpg, baseline);
+}

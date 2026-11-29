@@ -3,6 +3,7 @@ use super::css::{char_classes, export_mapping, override_css, para_classes};
 use super::html::asset_path;
 use super::markup::{safe_mime, story_markup, xml_attr, xml_text};
 use super::*;
+use std::borrow::Cow;
 
 /// Closes the open list, if any.
 fn close_list(list: &mut Option<&str>, out: &mut String) {
@@ -42,7 +43,7 @@ pub(crate) struct StoryWriter<'a, 'f> {
     /// it, anchored objects are left out.
     img_src: Option<&'f dyn Fn(&str, &str, &[u8]) -> String>,
     /// Images, video and sound met so far, by package name.
-    pub(crate) images: BTreeMap<String, (&'a str, &'a [u8])>,
+    pub(crate) images: BTreeMap<String, (&'a str, Cow<'a, [u8]>)>,
     /// Asset names of the images written without alt text (decorative).
     pub(crate) no_alt: Vec<String>,
     /// Prefix of the `id`s the current story's headings get (`{prefix}-p{paragraph index}`, the
@@ -292,7 +293,7 @@ impl<'a, 'f> StoryWriter<'a, 'f> {
         // Video and sound: an HTML5 player (with the poster, when there is one).
         if let Some(kind) = designcraft_doc::media_kind(mime) {
             let name = asset_path("media", a, mime);
-            self.images.insert(name.clone(), (mime, a.data.as_slice()));
+            self.images.insert(name.clone(), (mime, Cow::Borrowed(a.data.as_slice())));
             let m = it.media.clone().unwrap_or_default();
             let mut attrs = String::new();
             for (on, attr) in [(m.controls, " controls=\"controls\""), (m.play_on_page_load, " autoplay=\"autoplay\""), (m.looping, " loop=\"loop\"")]
@@ -302,24 +303,26 @@ impl<'a, 'f> StoryWriter<'a, 'f> {
                 }
             }
             if let Some(pa) = m.poster.and_then(|p| doc.assets.get(&p)) {
-                let poster_mime = safe_mime(&pa.mime);
+                let (poster_mime, poster) = readable(safe_mime(&pa.mime), &pa.data);
                 let pn = asset_path("images", pa, poster_mime);
-                self.images.insert(pn.clone(), (poster_mime, pa.data.as_slice()));
                 if kind == "video" {
-                    attrs.push_str(&format!(" poster=\"{}\"", xml_attr(&img_src(&pn, poster_mime, &pa.data))));
+                    attrs.push_str(&format!(" poster=\"{}\"", xml_attr(&img_src(&pn, poster_mime, &poster))));
                 }
+                self.images.insert(pn, (poster_mime, poster));
             }
             let markup = format!("<{kind} src=\"{}\"{attrs}>{}</{kind}>", xml_attr(&img_src(&name, mime, &a.data)), xml_text(&a.name));
             return Some((markup, true));
         }
+        let (mime, data) = readable(mime, &a.data);
         let name = asset_path("images", a, mime);
-        self.images.insert(name.clone(), (mime, a.data.as_slice()));
+        let src = img_src(&name, mime, &data);
+        self.images.insert(name, (mime, data));
         // Alt text from Object Export Options; without one the image counts as decorative
         // (`alt=""`): a file name read aloud helps nobody.
         if it.alt_text.trim().is_empty() {
             self.no_alt.push(a.name.clone());
         }
-        Some((format!("<img src=\"{}\" alt=\"{}\"/>", xml_attr(&img_src(&name, mime, &a.data)), xml_attr(&it.alt_text)), false))
+        Some((format!("<img src=\"{}\" alt=\"{}\"/>", xml_attr(&src), xml_attr(&it.alt_text)), false))
     }
 
     /// The footnote whose reference is at byte `pos` of `st`: a note reference in `out`, the note
@@ -468,4 +471,14 @@ fn run_text(doc: &Document, raw: &str, left: &mut usize) -> String {
 /// it. Endnote references link to the endnotes section that the full export ends with.
 pub fn story_html(doc: &Document, sid: StoryId) -> String {
     StoryWriter::new(doc, true, None).story(sid, None)
+}
+
+/// An image's bytes as a reader can show them: an arithmetic-coded or lossless JPEG (which many
+/// EPUB readers and browsers can't show) becomes a lossless PNG of the picture DesignCraft shows;
+/// anything else is passed through as it is.
+fn readable<'a>(mime: &'a str, data: &'a [u8]) -> (&'a str, Cow<'a, [u8]>) {
+    match designcraft_images::png_for_unportable_jpeg(data) {
+        Some(png) => ("image/png", Cow::Owned(png)),
+        None => (mime, Cow::Borrowed(data)),
+    }
 }

@@ -430,6 +430,25 @@ pub fn decode_rgba(bytes: &[u8]) -> Option<image::RgbaImage> {
     to_display_rgba(px, Some(&icc), &DisplayColour::active())
 }
 
+/// A JPEG that readers can't be counted on to show (arithmetic-coded, lossless, or with samples
+/// wider than 8 bits; see [`picture::jpeg_passes_through`]) as a lossless PNG of what DesignCraft
+/// shows: display sRGB, RGB when opaque. `None` for any other data, and for a JPEG that goes into
+/// an export as it is. EPUB, HTML and PPTX export embed this in place of the JPEG's bytes.
+pub fn png_for_unportable_jpeg(bytes: &[u8]) -> Option<Vec<u8>> {
+    if !bytes.starts_with(&[0xFF, 0xD8]) || picture::jpeg_passes_through(bytes) {
+        return None;
+    }
+    let rgba = decode_rgba(bytes)?;
+    let (w, h) = rgba.dimensions();
+    if rgba.pixels().all(|p| p[3] == 255) {
+        let rgb: Vec<u8> = rgba.pixels().flat_map(|p| [p[0], p[1], p[2]]).collect();
+        let mut out = Vec::new();
+        picture::write_png(&mut out, w, h, image::ExtendedColorType::Rgb8, &rgb).ok()?;
+        return Some(out);
+    }
+    picture::encode_png_rgba8(w, h, rgba.as_raw()).ok()
+}
+
 /// The ICC profile embedded in a PNG, JPEG, TIFF or WebP.
 fn embedded_icc(bytes: &[u8]) -> Option<Vec<u8>> {
     picture::icc_profile(bytes)

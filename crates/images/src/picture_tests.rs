@@ -294,19 +294,35 @@ fn a_jpeg_with_restart_markers_out_of_step_opens_as_rusty_jpeg_recovers_it() {
     assert_eq!(img.as_bytes(), &px[..], "rusty_jpeg's own repair");
 }
 
-/// An arithmetic-coded frame (SOF9) is refused as rusty_jpeg 0.4.7 refused it, at the header
-/// already, though 0.4.14 reads its header: PDF export couldn't embed such a picture.
-#[test]
-fn an_arithmetic_coded_jpeg_is_refused_as_with_0_4_7() {
+/// A 64×64 gradient whose frame header says arithmetic coding (SOF9): the Huffman-coded data read
+/// as arithmetic-coded, which rusty_jpeg recovers as it would damage.
+fn arithmetic_labelled_jpeg() -> Vec<u8> {
     let mut j = gradient_jpeg(false);
     let sof = j.windows(2).position(|w| w == [0xFF, 0xC0]).unwrap();
     j[sof + 1] = 0xC9;
+    j
+}
+
+/// An arithmetic-coded frame (SOF9) opens (rusty_jpeg 0.4.7 refused it, and so did DesignCraft until
+/// PDF export could embed it), as rusty_jpeg decodes it. Its bytes can't go into a PDF as they are;
+/// a baseline or progressive Huffman JPEG's can.
+#[test]
+fn an_arithmetic_coded_jpeg_opens() {
+    let j = arithmetic_labelled_jpeg();
     let mut dec = rusty_jpeg::decode::Decoder::new(&j[..]);
-    dec.read_info().expect("rusty_jpeg 0.4.14 reads an SOF9 header");
+    dec.read_info().unwrap();
     assert!(dec.frame_header().unwrap().arithmetic_coding);
-    assert_eq!(dimensions(&j), None);
-    assert_eq!(color_type(&j), None);
-    assert!(load(&j).is_err());
+    assert_eq!(dimensions(&j), Some((64, 64)));
+    assert_eq!(color_type(&j), Some(ColorType::Rgb8));
+    let (px, _) = rusty_alone(&j);
+    let img = load(&j).unwrap();
+    assert_eq!((img.width(), img.height()), (64, 64));
+    assert_eq!(img.as_bytes(), &px[..], "rusty_jpeg's own decode");
+    assert!(!jpeg_passes_through(&j));
+    assert!(jpeg_passes_through(&gradient_jpeg(false)));
+    assert!(jpeg_passes_through(&gradient_jpeg(true)));
+    // Not a JPEG header rusty_jpeg reads: passed through as before.
+    assert!(jpeg_passes_through(&[0xFF, 0xD8, 0xFF]));
 }
 
 /// A four-channel JPEG whose data has a bad Huffman code keeps its inks: rusty_jpeg recovers it

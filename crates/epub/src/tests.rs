@@ -691,7 +691,7 @@ fn an_arithmetic_coded_jpeg_goes_in_as_png() {
     let mut png = Vec::new();
     z.by_name(&format!("OEBPS/images/arith-{a}.png")).unwrap().read_to_end(&mut png).unwrap();
     let back = designcraft_images::decode_rgba(&png).unwrap();
-    assert_eq!(back.as_raw(), shown.as_raw(), "lossless: the picture DesignCraft shows");
+    assert_eq!(back.as_raw(), shown.as_raw(), "lossless: the picture Freehold Design shows");
     let mut jpg = Vec::new();
     z.by_name(&format!("OEBPS/images/base-{b}.jpg")).unwrap().read_to_end(&mut jpg).unwrap();
     assert_eq!(jpg, baseline);

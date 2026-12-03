@@ -28,7 +28,7 @@ fn rerun_with_path(app: &mut DesignApp, purpose: &str, id: &str, p: &Value, key:
 /// File › Save As: asks where, saves there, then runs `after`.
 #[track_caller]
 fn save_as_dialog(app: &mut DesignApp, after: impl FnOnce(&mut DesignApp) -> Result<Value, String> + 'static) -> Result<Value, String> {
-    let name = app.session.active().map(|d| format!("{}.designcraft", d.doc.title)).unwrap_or_default();
+    let name = app.session.active().map(|d| format!("{}.free-design", d.doc.title)).unwrap_or_default();
     app.ask_save(&name, Bound::Document, move |app, path| {
         app.run("file.saveAs", json!({"path": path}))?;
         after(app)
@@ -174,7 +174,7 @@ fn run_ui_part1(app: &mut DesignApp, id: &str, p: &Value) -> Option<Result<Value
         "app.saveCopyDialog" => match p.get("path").and_then(Value::as_str) {
             Some(path) => app.run("file.saveACopy", json!({"path": path})),
             None => {
-                let name = app.session.active().map(|d| format!("{} copy.designcraft", d.doc.title)).unwrap_or_default();
+                let name = app.session.active().map(|d| format!("{} copy.free-design", d.doc.title)).unwrap_or_default();
                 app.ask_save(&name, Bound::Document, |app, path| app.run("file.saveACopy", json!({"path": path})))
             }
         },
@@ -1039,7 +1039,7 @@ fn run_ui_part5(app: &mut DesignApp, id: &str, p: &Value) -> Option<Result<Value
         "help.checkForUpdates" => crate::updates_ui::check(app),
         "help.app" => match p.get("app").and_then(Value::as_str) {
             Some(slug) if !slug.is_empty() && slug.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') => {
-                let url = format!("{}/apps/{slug}", designcraft_engine::links::WEBSITE);
+                let url = designcraft_engine::links::WEBSITE.to_string();
                 app.ui.pending_urls.push(url.clone());
                 Ok(json!({"url": url}))
             }

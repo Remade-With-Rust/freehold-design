@@ -69,7 +69,7 @@ pub(crate) fn extract_text(bytes: &[u8]) -> Vec<String> {
 
 #[test]
 fn exports_valid_pdf_with_one_page_per_page() {
-    let d = doc_with_text("Hello DesignCraft");
+    let d = doc_with_text("Hello Freehold Design");
     let bytes = export_pdf(&d, &Cache::new(), &PdfOptions::default()).unwrap();
     assert!(bytes.starts_with(b"%PDF-1.7"));
     let pdf = hayro_syntax::Pdf::new(bytes.clone()).expect("parse");
@@ -100,7 +100,7 @@ fn discretionary_hyphen_pdf_text_follows_visible_breaks() {
 
 #[test]
 fn text_is_real_text() {
-    let d = doc_with_text("Hello DesignCraft — efficient affine");
+    let d = doc_with_text("Hello Freehold Design — efficient affine");
     let s = uncompressed(&d, PdfOptions::default());
     assert!(s.contains("/FontFile2") || s.contains("/FontFile3"), "font embedded");
     assert!(s.contains("/ToUnicode"));
@@ -109,7 +109,7 @@ fn text_is_real_text() {
     let text = extract_text(&bytes);
     let flat: String = text[0].split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(flat.contains("Hello"), "{flat}");
-    assert!(text[0].contains("DesignCraft"), "{text:?}");
+    assert!(text[0].contains("Freehold Design"), "{text:?}");
     assert!(text[0].contains("efficient") && text[0].contains("affine"), "ligatures map back: {text:?}");
 }
 

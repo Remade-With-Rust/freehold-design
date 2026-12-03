@@ -5,7 +5,8 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish = false
-default-run = "designcraft"
+default-run = "freehold-design"
+autobins = false
 
 [lints]
 workspace = true
@@ -16,6 +17,7 @@ rusty_alloc-api = { workspace = true }
 # export): smaller output at the same levels. Programs only; the libraries keep the default table.
 zlib-rs = { version = "0.6", default-features = false, features = ["dense-levels"] }
 designcraft-engine = { workspace = true }
+getrandom = "0.3"
 designcraft-ui-egui = { workspace = true }
 eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit", "wayland", "x11", "links", "clipboard"] }
 egui = { workspace = true }
@@ -57,7 +59,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSGeometry"] }
 # The window's `movable` flag follows the application bar's controls.
 craft-window = { workspace = true }
-# Finder double-clicks, Open With, Dock drops and `open -a DesignCraft brochure.idml` arrive as a
+# Finder double-clicks, Open With, Dock drops and `open -a Freehold Design brochure.idml` arrive as a
 # kAEOpenDocuments Apple event, which winit 0.30 doesn't handle. This crate (also used by PhotoCraft,
 # PdfCraft and WordCraft) registers the handler behind a safe API (Objective-C interop needs unsafe,
 # which the workspace forbids). Pinned exactly: review the diff before bumping.
@@ -67,3 +69,7 @@ fmv-macos-events = "=0.1.0"
 # Native GNOME/Wayland controls without a bundled title font.
 winit = { version = "0.30", default-features = false, features = ["wayland-csd-adwaita-notitle"] }
 
+
+[[bin]]
+name = "freehold-design"
+path = "src/main.rs"

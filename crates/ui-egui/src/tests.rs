@@ -98,11 +98,11 @@ fn save_dialogs_start_beside_the_document_or_in_the_last_folder() {
     };
 
     app.run("file.new", json!({})).unwrap();
-    let untitled = format!("{}.designcraft", app.session.active().unwrap().doc.title);
+    let untitled = format!("{}.free-design", app.session.active().unwrap().doc.title);
     save_dialog(&mut app);
     assert_eq!(last(&asked), untitled, "never saved, nothing remembered: the system's own folder");
 
-    let saved = home.path().join("Brochure.designcraft");
+    let saved = home.path().join("Brochure.free-design");
     *answer.borrow_mut() = Some(saved.to_string_lossy().to_string());
     save_dialog(&mut app);
     assert_eq!(app.session.active().unwrap().path.as_deref(), Some(&*saved.to_string_lossy()));
@@ -114,7 +114,7 @@ fn save_dialogs_start_beside_the_document_or_in_the_last_folder() {
     assert_eq!(last(&asked), home.path().join("Report.pdf").to_string_lossy(), "a saved document exports beside itself");
 
     app.run("file.new", json!({})).unwrap();
-    let untitled = format!("{}.designcraft", app.session.active().unwrap().doc.title);
+    let untitled = format!("{}.free-design", app.session.active().unwrap().doc.title);
     save_dialog(&mut app);
     assert_eq!(last(&asked), elsewhere.path().join(untitled).to_string_lossy(), "a new document starts in the last folder used");
 }
@@ -170,7 +170,7 @@ fn closing_without_saving_discards_the_document() {
 #[test]
 fn closing_with_save_writes_the_file_then_closes() {
     let mut app = app_with_unsaved_document();
-    let path = std::env::temp_dir().join(format!("designcraft-close-test-{}.designcraft", std::process::id()));
+    let path = std::env::temp_dir().join(format!("designcraft-close-test-{}.free-design", std::process::id()));
     app.run("file.saveAs", json!({"path": path})).unwrap();
     let saved = std::fs::metadata(&path).unwrap().len();
     app.run("frame.create", json!({"rect": [200, 200, 300, 300]})).unwrap();
@@ -362,7 +362,7 @@ fn repeated_native_quit_requests_preserve_partial_approvals_and_cancel() {
         assert!(std::sync::Arc::ptr_eq(&document.doc, &original));
         assert!(document.is_dirty());
         assert!(!document.history.undo.is_empty());
-        assert!(directory.path().join(format!("{}.designcraft", document.uid)).exists());
+        assert!(directory.path().join(format!("{}.free-design", document.uid)).exists());
     }
     // A fresh Dock Quit must ask about the first document again after cancellation.
     assert!(quit_frame(&mut app, &ctx, true).contains(&egui::ViewportCommand::CancelClose));
@@ -376,7 +376,7 @@ fn repeated_native_quit_requests_save_and_discard_only_after_all_answers() {
     second_unsaved_document(&mut app);
     let uids: Vec<_> = app.session.documents().iter().map(|d| d.uid).collect();
     let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("saved.designcraft");
+    let path = directory.path().join("saved.free-design");
     let chosen = path.to_string_lossy().to_string();
     app.answer_dialogs(crate::app::file_dialogs::testing::answer_with(Some(chosen.clone())));
     app.session.recovery_dir = Some(directory.path().join("recovery"));
@@ -393,7 +393,7 @@ fn repeated_native_quit_requests_save_and_discard_only_after_all_answers() {
     discard_quit_dialog(&mut app);
     assert!(quit_frame(&mut app, &ctx, false).contains(&egui::ViewportCommand::Close));
     assert_eq!(app.session.documents().len(), 2);
-    assert!(app.session.recovery_dir.as_ref().unwrap().join(format!("{}.designcraft", uids[1])).exists());
+    assert!(app.session.recovery_dir.as_ref().unwrap().join(format!("{}.free-design", uids[1])).exists());
     assert!(quit_frame(&mut app, &ctx, true).is_empty());
     assert!(app.session.documents().is_empty());
     assert!(path.exists());
@@ -439,7 +439,7 @@ fn quitting_save_failure_after_discard_keeps_documents_and_can_retry() {
     let path = std::env::temp_dir()
         .join(format!("designcraft-quit-missing-{}-{}", std::process::id(), app.session.active().unwrap().uid))
         .join("missing")
-        .join("document.designcraft");
+        .join("document.free-design");
     assert!(!path.parent().unwrap().exists());
     let picked = path.to_string_lossy().to_string();
     app.answer_dialogs(crate::app::file_dialogs::testing::answer_with(Some(picked.clone())));
@@ -494,7 +494,7 @@ fn quitting_save_then_later_cancel_keeps_saved_document_open() {
     let mut app = app_with_unsaved_document();
     second_unsaved_document(&mut app);
     let first = app.session.documents()[0].uid;
-    let path = std::env::temp_dir().join(format!("designcraft-quit-save-{}-{first}.designcraft", std::process::id()));
+    let path = std::env::temp_dir().join(format!("designcraft-quit-save-{}-{first}.free-design", std::process::id()));
     let picked = path.to_string_lossy().to_string();
     app.answer_dialogs(crate::app::file_dialogs::testing::answer_with(Some(picked.clone())));
     quit_frame(&mut app, &ctx, true);
@@ -548,7 +548,7 @@ fn quitting_pending_save_uses_dialog_uid_after_tab_switch() {
     let mut app = app_with_unsaved_document();
     second_unsaved_document(&mut app);
     let first = app.session.documents()[0].uid;
-    let path = std::env::temp_dir().join(format!("designcraft-quit-uid-{}-{first}.designcraft", std::process::id()));
+    let path = std::env::temp_dir().join(format!("designcraft-quit-uid-{}-{first}.free-design", std::process::id()));
     let picked = path.to_string_lossy().to_string();
     app.answer_dialogs(crate::app::file_dialogs::testing::answer_with(Some(picked.clone())));
     quit_frame(&mut app, &ctx, true);
@@ -571,7 +571,7 @@ fn quitting_discard_preserves_recovery_until_final_commit() {
     let dir = std::env::temp_dir().join(format!("designcraft-quit-recovery-{}-{uid}", std::process::id()));
     app.session.recovery_dir = Some(dir.clone());
     app.run("file.recovery.save", json!({})).unwrap();
-    let entry = dir.join(format!("{uid}.designcraft"));
+    let entry = dir.join(format!("{uid}.free-design"));
     quit_frame(&mut app, &ctx, true);
     discard_quit_dialog(&mut app);
     assert!(quit_frame(&mut app, &ctx, false).contains(&egui::ViewportCommand::Close));
@@ -670,7 +670,7 @@ fn opening_missing_fonts_offers_repeated_replacement_and_keeps_errors_visible() 
         f.over.font_family = Some("Unavailable Test Family".into());
         f.over.font_style = Some("Regular".into());
     });
-    let path = std::env::temp_dir().join(format!("designcraft-font-open-{}.designcraft", std::process::id()));
+    let path = std::env::temp_dir().join(format!("designcraft-font-open-{}.free-design", std::process::id()));
     app.run("file.save", json!({"path":path})).unwrap();
     app.run("file.open", json!({"path":path})).unwrap();
     let dialog = app.ui.dialog.as_mut().unwrap();
@@ -753,7 +753,7 @@ fn alert(app: &DesignApp) -> (String, String) {
 
 #[test]
 fn dropped_documents_open_and_the_rest_is_placed() {
-    for name in ["a.designcraft", "B.IDML", "c.indd", "D.INDT"] {
+    for name in ["a.free-design", "B.IDML", "c.indd", "D.INDT"] {
         assert!(opens_as_document(name), "{name}");
     }
     for name in ["a.png", "b.pdf", "idml.txt", "c.idml.zip", "e.indd.zip"] {
@@ -798,7 +798,7 @@ fn status_messages_follow_the_interface_language_but_engine_errors_stay_english(
 #[test]
 fn dropping_an_unreadable_file_alerts() {
     // A document opens, so it says it can't be opened.
-    let path = unreadable_file("broken.designcraft");
+    let path = unreadable_file("broken.free-design");
     let mut app = DesignApp::new(Session::new(), Services::default());
     let r = app.open_dropped(&path.to_string_lossy());
     let _ = std::fs::remove_file(&path);
@@ -1008,7 +1008,7 @@ fn a_file_dropped_while_a_parent_is_open_lands_on_the_parent() {
 
 #[test]
 fn file_open_failures_show_an_alert() {
-    let path = unreadable_file("open.designcraft");
+    let path = unreadable_file("open.free-design");
     let picked = path.to_string_lossy().to_string();
     let mut app = DesignApp::new(Session::new(), Services::default());
     app.answer_dialogs(crate::app::file_dialogs::testing::answer_with(Some(picked)));
@@ -1028,11 +1028,11 @@ fn file_open_failures_show_an_alert() {
 #[test]
 fn other_command_errors_stay_in_the_status_line() {
     let mut app = DesignApp::new(Session::new(), Services::default());
-    assert!(app.run("file.open", json!({"path": "/nonexistent/x.designcraft"})).is_err());
+    assert!(app.run("file.open", json!({"path": "/nonexistent/x.free-design"})).is_err());
     assert!(app.ui.dialog.is_none(), "a scripted file.open doesn't raise an alert");
     assert!(!app.ui.status.is_empty());
     // The control channel's app.open answers with the error; no alert waits for a click.
-    let (req, _rx) = control::ControlRequest::new("app.open", json!({"path": "/nonexistent/x.designcraft"}));
+    let (req, _rx) = control::ControlRequest::new("app.open", json!({"path": "/nonexistent/x.free-design"}));
     let control::Outcome::Done(r) = control::handle(&mut app, &egui::Context::default(), &req) else { panic!("app.open answers") };
     assert_eq!(r["ok"], json!(false), "{r}");
     assert!(app.ui.dialog.is_none(), "a control-channel app.open doesn't raise an alert");
@@ -1565,7 +1565,7 @@ fn a_document_switch_before_the_ui_pass_drops_the_pending_batch() {
 #[cfg(not(target_arch = "wasm32"))]
 fn prepare_revert(app: &mut DesignApp) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
-    app.run("file.saveAs", json!({"path": dir.path().join("revert.designcraft")})).unwrap();
+    app.run("file.saveAs", json!({"path": dir.path().join("revert.free-design")})).unwrap();
     app.run("frame.create", json!({"rect": [72, 72, 144, 144], "content": "text", "text": "unsaved"})).unwrap();
     assert!(app.session.active().unwrap().is_dirty());
     dir
@@ -1730,7 +1730,7 @@ fn design_host_order_native_revert_precedes_the_deferred_os_open() {
     let (mut app, ctx, _writes) = screenshot_app();
     let dir = prepare_revert(&mut app);
     let original = app.session.active().unwrap().uid;
-    let path = dir.path().join("incoming.designcraft");
+    let path = dir.path().join("incoming.free-design");
     std::fs::write(&path, document_with_a_frame()).unwrap();
     app.open_documents_later([path.to_string_lossy().to_string()]);
     app.control_synthetic.push(egui::Event::PointerMoved(egui::pos2(10.0, 10.0)));
@@ -1802,7 +1802,7 @@ fn design_host_order_arriving_native_event_blocks_an_os_open_without_synthetic_i
     let (mut app, ctx, _writes) = screenshot_app();
     let dir = prepare_revert(&mut app);
     let original = app.session.active().unwrap().uid;
-    let path = dir.path().join("incoming.designcraft");
+    let path = dir.path().join("incoming.free-design");
     std::fs::write(&path, document_with_a_frame()).unwrap();
     app.open_documents_later([path.to_string_lossy().to_string()]);
     let mut actions = std::collections::VecDeque::from([("file.revert".to_owned(), json!({}))]);
@@ -1861,7 +1861,7 @@ fn design_host_order_inbox_open_must_not_receive_a_pending_shortcut() {
     let (mut app, ctx, _writes) = screenshot_app();
     app.services.inbox = Some(Inbox::default());
     let request = app.import_request("open");
-    let file = ImportedFile { request, name: "incoming.designcraft".into(), bytes: document_with_a_frame() };
+    let file = ImportedFile { request, name: "incoming.free-design".into(), bytes: document_with_a_frame() };
     app.services.inbox.as_ref().unwrap().lock().unwrap().push(file);
     app.control_synthetic.extend(command_key(egui::Key::A));
     run_host_frame(&mut app, &ctx, visible_raw());
@@ -1876,7 +1876,7 @@ fn design_host_order_inbox_open_must_not_receive_a_pending_shortcut() {
 fn design_host_order_os_document_must_not_receive_a_pending_shortcut() {
     let (mut app, ctx, _writes) = screenshot_app();
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("incoming.designcraft");
+    let path = dir.path().join("incoming.free-design");
     std::fs::write(&path, document_with_a_frame()).unwrap();
     app.open_documents_later([path.to_string_lossy().to_string()]);
     app.control_synthetic.extend(command_key(egui::Key::A));
@@ -1894,7 +1894,7 @@ fn design_host_order_inbox_delivery_waits_for_a_settled_batch_then_runs() {
     let (mut app, ctx, _writes) = screenshot_app();
     app.services.inbox = Some(Inbox::default());
     let request = app.import_request("open");
-    let file = ImportedFile { request, name: "incoming.designcraft".into(), bytes: document_with_a_frame() };
+    let file = ImportedFile { request, name: "incoming.free-design".into(), bytes: document_with_a_frame() };
     app.services.inbox.as_ref().unwrap().lock().unwrap().push(file);
     app.control_synthetic.push(egui::Event::PointerMoved(egui::pos2(10.0, 10.0)));
     run_host_frame(&mut app, &ctx, visible_raw());
@@ -1909,7 +1909,7 @@ fn design_host_order_inbox_delivery_waits_for_a_settled_batch_then_runs() {
 fn design_host_order_os_document_waits_for_a_settled_batch_then_runs() {
     let (mut app, ctx, _writes) = screenshot_app();
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("incoming.designcraft");
+    let path = dir.path().join("incoming.free-design");
     std::fs::write(&path, document_with_a_frame()).unwrap();
     app.open_documents_later([path.to_string_lossy().to_string()]);
     app.control_synthetic.push(egui::Event::PointerMoved(egui::pos2(10.0, 10.0)));

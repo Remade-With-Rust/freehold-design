@@ -83,7 +83,7 @@ impl ChapterBatch {
             return Err(bad(command, format!("a book update supports at most {MAX_BATCH_CHAPTERS} chapters")));
         }
         let directory = tempfile::Builder::new()
-            .prefix(".designcraft-book-")
+            .prefix(".free-design-book-")
             .tempdir()
             .map_err(|e| EngineError::Other(format!("{command}: cannot stage chapter changes: {e}")))?;
         Ok(Self { directory, chapters: Vec::with_capacity(chapters), command })
@@ -131,7 +131,7 @@ fn writable_chapter(s: &Session, path: &str, command: &'static str) -> Result<()
     use std::path::Path;
 
     if Path::new(path).extension().and_then(std::ffi::OsStr::to_str).is_some_and(|ext| ext.eq_ignore_ascii_case("idml")) {
-        return Err(bad(command, format!("cannot change imported IDML chapter {path}; convert it to a native DesignCraft document first")));
+        return Err(bad(command, format!("cannot change imported IDML chapter {path}; convert it to a native Freehold Design document first")));
     }
     let target = crate::io::canonicalize(path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     if s.docs.iter().any(|doc| doc.path.as_ref().is_some_and(|open| crate::io::canonicalize(open).is_ok_and(|open| open == target))) {
@@ -144,7 +144,7 @@ fn writable_chapter(s: &Session, path: &str, command: &'static str) -> Result<()
     // writable directory even when an in-place write would be permitted.
     crate::io::writable(&target).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let parent = target.parent().ok_or_else(|| bad(command, format!("chapter {path} has no parent folder")))?;
-    tempfile::Builder::new().prefix(".designcraft-book-check-").tempfile_in(parent).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    tempfile::Builder::new().prefix(".free-design-book-check-").tempfile_in(parent).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     Ok(())
 }
 
@@ -257,7 +257,7 @@ fn start_at(d: &mut designcraft_doc::Document, n: u32) {
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!(noundo "book.new", "New Book", ["File", "New"], None, "{path} — an empty book file (.dcbook)", always, |s, p| {
+        cmd!(noundo "book.new", "New Book", ["File", "New"], None, "{path} — an empty book file (.free-design-book)", always, |s, p| {
             let path = str_param(p, "path").ok_or_else(|| bad("book.new", "`path` required"))?.to_string();
             let b = Book { path, ..Default::default() };
             save(&b)?;
@@ -271,7 +271,7 @@ pub fn specs() -> Vec<CommandSpec> {
             #[cfg(target_arch = "wasm32")]
             let text = String::new();
             let mut b: Book = serde_json::from_str(&text).map_err(|e| bad("book.open", format!("not a book: {e}")))?;
-            b.path = path;
+            b.path = crate::cmd::save_path_for(&path);
             let n = b.documents.len();
             s.book = Some(b);
             Ok(json!({"documents": n}))
@@ -374,11 +374,11 @@ mod tests {
         let mut s = Session::new();
         s.execute("book.new", &json!({"path": p("Field Guide.dcbook")})).unwrap();
         let chapters = [
-            ("a.designcraft", json!({"style": "upperRoman"})),
-            ("b.designcraft", json!({"source": "sameAsPrevious"})),
-            ("c.designcraft", json!({})),
-            ("d.designcraft", json!({"start": 7, "style": "lowerLetters"})),
-            ("e.designcraft", json!({})),
+            ("a.free-design", json!({"style": "upperRoman"})),
+            ("b.free-design", json!({"source": "sameAsPrevious"})),
+            ("c.free-design", json!({})),
+            ("d.free-design", json!({"start": 7, "style": "lowerLetters"})),
+            ("e.free-design", json!({})),
         ];
         for (name, numbering) in &chapters {
             s.execute("file.new", &json!({})).unwrap();
@@ -393,9 +393,9 @@ mod tests {
         let r = s.execute("book.paginate", &json!({})).unwrap();
         // Same as previous takes the number, written in the document's own style.
         assert_eq!(r["chapters"], json!(["I", "1", "2", "g", "8"]));
-        assert_eq!(super::load(&p("e.designcraft")).unwrap().settings.chapter_number, 8);
+        assert_eq!(super::load(&p("e.free-design")).unwrap().settings.chapter_number, 8);
         // An open chapter (e) names its book.
-        s.execute("file.open", &json!({"path": p("e.designcraft")})).unwrap();
+        s.execute("file.open", &json!({"path": p("e.free-design")})).unwrap();
         assert_eq!(s.execute("layout.chapterNumbering", &json!({})).unwrap()["book"], "Field Guide");
         std::fs::remove_dir_all(&dir).ok();
     }
@@ -406,22 +406,22 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let p = |n: &str| dir.join(n).to_string_lossy().to_string();
         let mut s = Session::new();
-        for (name, pages, style) in [("a.designcraft", 3, "Chapter Head"), ("b.designcraft", 2, "Other")] {
+        for (name, pages, style) in [("a.free-design", 3, "Chapter Head"), ("b.free-design", 2, "Other")] {
             s.execute("file.new", &json!({"pages": pages})).unwrap();
             s.execute("style.paragraph.create", &json!({"name": style, "chars": {"size": 20}})).unwrap();
             s.execute("file.saveAs", &json!({"path": p(name)})).unwrap();
             s.execute("file.close", &json!({})).unwrap();
         }
         s.execute("book.new", &json!({"path": p("book.dcbook")})).unwrap();
-        s.execute("book.add", &json!({"path": p("a.designcraft")})).unwrap();
-        s.execute("book.add", &json!({"path": p("b.designcraft")})).unwrap();
+        s.execute("book.add", &json!({"path": p("a.free-design")})).unwrap();
+        s.execute("book.add", &json!({"path": p("b.free-design")})).unwrap();
         let l = s.execute("book.list", &json!({})).unwrap();
         assert_eq!(l["documents"][1]["firstPage"], 4);
         assert_eq!(s.execute("book.paginate", &json!({})).unwrap()["pages"], 5);
-        let b = super::load(&p("b.designcraft")).unwrap();
+        let b = super::load(&p("b.free-design")).unwrap();
         assert_eq!(b.page_name(0), "4", "continues after the first document");
         assert_eq!(s.execute("book.syncStyles", &json!({})).unwrap()["synced"], 1);
-        assert!(super::load(&p("b.designcraft")).unwrap().styles.para("Chapter Head").is_some());
+        assert!(super::load(&p("b.free-design")).unwrap().styles.para("Chapter Head").is_some());
         let r = s.execute("book.exportPdf", &json!({})).unwrap();
         assert_eq!(r["pages"], 5);
         let bytes = super::super::file::base64_decode(r["base64"].as_str().unwrap());

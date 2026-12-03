@@ -3,7 +3,7 @@ name = "designcraft-images"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "DesignCraft placed-graphic decoding: raster formats (PNG, JPEG, GIF and WebP with the Remade With Rust codecs; TIFF, BMP, PSD) and SVG"
+description = "Freehold Design placed-graphic decoding: raster formats (PNG, JPEG, GIF and WebP with the Remade With Rust codecs; TIFF, BMP, PSD) and SVG"
 
 [lints]
 workspace = true

@@ -20,7 +20,13 @@ use std::sync::Arc;
 use designcraft_doc::{AssetId, Document, ParaAttrs, Story};
 use serde_json::{Value, json};
 
-pub const MIME: &str = "application/vnd.designcraft+zip";
+pub const MIME: &str = "application/vnd.mata.freehold-design+zip";
+/// The mimetype the old app wrote. Still recognised, never written.
+pub const OLD_MIME: &str = "application/vnd.designcraft+zip";
+/// The format id in `meta.json`. No reader checks it (the old app's neither), so files open both ways.
+pub const FORMAT: &str = "freehold-design";
+/// The format id the old app wrote; kept here to say so.
+pub const OLD_FORMAT: &str = "designcraft";
 /// Latest reader capability. Version 2 pinned the Keep Lines Together and drop cap defaults;
 /// version 3 adds rendering of retained EPS source assets; version 4 is one capability covering both
 /// retained placed-graphic layer options and explicit all-on placed-PDF layer choices, so a version 4
@@ -30,9 +36,9 @@ pub const VERSION: u32 = 4;
 
 #[derive(Debug, thiserror::Error)]
 pub enum FormatError {
-    #[error("not a DesignCraft document: {0}")]
+    #[error("not a Freehold Design document: {0}")]
     NotOurs(String),
-    #[error("document is from a newer DesignCraft (format {0}); please update")]
+    #[error("document is from a newer Freehold Design (format {0}); please update")]
     TooNew(u64),
     #[error("{0}")]
     Io(String),
@@ -103,7 +109,7 @@ fn save_with_large_entries_from(doc: &Document, preview: Option<&[u8]>, large_en
         z.write_all(MIME.as_bytes()).map_err(|e| FormatError::Io(e.to_string()))?;
         z.start_file("meta.json", deflate).map_err(io)?;
         let version = required_version(doc);
-        let meta = json!({"format": "designcraft", "version": version, "generator": concat!("DesignCraft ", env!("CARGO_PKG_VERSION"))});
+        let meta = json!({"format": FORMAT, "version": version, "generator": concat!("Freehold Design ", env!("CARGO_PKG_VERSION"))});
         z.write_all(meta.to_string().as_bytes()).map_err(|e| FormatError::Io(e.to_string()))?;
         if let Some(png) = preview {
             z.start_file(PREVIEW, stored).map_err(io)?;
@@ -128,7 +134,16 @@ fn save_with_large_entries_from(doc: &Document, preview: Option<&[u8]>, large_en
 }
 
 /// The file name extension of a DesignCraft document.
-pub const EXTENSION: &str = "designcraft";
+pub const EXTENSION: &str = "free-design";
+/// The extension the old app saved documents under. Still opened; written only when a person names a
+/// file that way.
+pub const OLD_EXTENSION: &str = "designcraft";
+/// A book's extension, and the old app's.
+pub const BOOK_EXTENSION: &str = "free-design-book";
+pub const OLD_BOOK_EXTENSION: &str = "dcbook";
+/// An Object Library's extension, and the old app's.
+pub const LIBRARY_EXTENSION: &str = "free-design-library";
+pub const OLD_LIBRARY_EXTENSION: &str = "dclib";
 
 /// Whether `bytes` are a DesignCraft document package: a zip holding `document.json`. Files
 /// without an extension are recognised by this (the legacy JSON form is too generic to sniff).
@@ -142,7 +157,7 @@ pub fn is_designcraft(bytes: &[u8]) -> bool {
 pub fn starts_designcraft(prefix: &[u8]) -> bool {
     prefix.starts_with(b"PK\x03\x04") && prefix.get(26..28) == Some(&8u16.to_le_bytes()[..]) && prefix.get(30..38) == Some(b"mimetype") && {
         let extra = prefix.get(28..30).map_or(0, |e| usize::from(u16::from_le_bytes([e[0], e[1]])));
-        prefix.get(38 + extra..).is_some_and(|rest| rest.starts_with(MIME.as_bytes()))
+        prefix.get(38 + extra..).is_some_and(|rest| rest.starts_with(MIME.as_bytes()) || rest.starts_with(OLD_MIME.as_bytes()))
     }
 }
 

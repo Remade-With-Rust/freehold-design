@@ -3,7 +3,7 @@ name = "designcraft-mcp"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "DesignCraft MCP server: JSON-RPC 2.0 over stdio, driving a running app or a headless session"
+description = "Freehold Design MCP server: JSON-RPC 2.0 over stdio, driving a running app or a headless session"
 
 [lints]
 workspace = true

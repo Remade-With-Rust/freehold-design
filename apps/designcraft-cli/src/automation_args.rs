@@ -44,13 +44,13 @@ mod tests {
     #[test]
     fn roots_add_up_and_other_arguments_are_left() {
         let mut roots = AutomationArgs::default();
-        let mut args = ["a folder".to_owned(), "doc.designcraft".to_owned()].into_iter();
+        let mut args = ["a folder".to_owned(), "doc.free-design".to_owned()].into_iter();
         assert!(roots.consume("--automation-read-root", &mut args).unwrap());
         assert!(roots.consume("--automation-write-root=out", &mut args).unwrap());
         assert!(!roots.consume("--sample", &mut args).unwrap());
         assert_eq!(roots.read_roots, [PathBuf::from("a folder")]);
         assert_eq!(roots.write_roots, [PathBuf::from("out")]);
-        assert_eq!(args.next().as_deref(), Some("doc.designcraft"));
+        assert_eq!(args.next().as_deref(), Some("doc.free-design"));
         // #1552: a flag given again adds a folder, in either spelling, and keeps the first.
         assert!(roots.consume("--automation-read-root=other", &mut args).unwrap());
         assert!(roots.consume("--automation-write-root", &mut ["out2".to_owned()].into_iter()).unwrap());
